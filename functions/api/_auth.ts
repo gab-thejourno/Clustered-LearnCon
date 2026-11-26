@@ -3,23 +3,25 @@ import type { D1Database, PagesEnv } from './_types.ts';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-const EPHEMERAL_SECRET_BYTES = crypto.getRandomValues(new Uint8Array(32));
-const EPHEMERAL_SECRET = Array.from(EPHEMERAL_SECRET_BYTES)
-  .map((b) => b.toString(16).padStart(2, '0'))
-  .join('');
-
-function getSigningSecret(env: PagesEnv): string {
-  return env.SESSION_SECRET?.trim() || EPHEMERAL_SECRET;
-}
-
-export function getAdminPasswordEnv(env: PagesEnv): string {
-  return env.ADMIN_PASSWORD?.trim() || env.ADMIN_PASSCODE?.trim() || '';
-}
-
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+let cachedEphemeralSecret: string | null = null;
+
+function getSigningSecret(env: PagesEnv): string {
+  const configured = env.SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (!cachedEphemeralSecret) {
+    cachedEphemeralSecret = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  }
+  return cachedEphemeralSecret;
+}
+
+export function getAdminPasswordEnv(env: PagesEnv): string {
+  return env.ADMIN_PASSWORD?.trim() || env.ADMIN_PASSCODE?.trim() || '';
 }
 
 function fromHex(hex: string): Uint8Array | null {
