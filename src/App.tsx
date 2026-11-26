@@ -3,32 +3,81 @@ import { PublicPortal } from './components/PublicPortal.tsx';
 import { SecretariatDashboard } from './components/SecretariatDashboard.tsx';
 import { SecretariatLogin } from './components/SecretariatLogin.tsx';
 import { adminApi } from './lib/api.ts';
+import type { PublicPage } from './types.ts';
 
-function isSecretariatPath(): boolean {
-  return window.location.pathname.startsWith('/secretariat');
+function parseLocation(): { route: 'public' | 'secretariat'; page: PublicPage } {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (path.startsWith('/secretariat')) {
+    return { route: 'secretariat', page: 'home' };
+  }
+  if (path === '/featured-uploads' || path === '/gallery') {
+    return { route: 'public', page: 'featured-uploads' };
+  }
+  if (path === '/highlights' || path === '/top-uploads') {
+    return { route: 'public', page: 'highlights' };
+  }
+  if (path === '/adopted-resolutions') {
+    return { route: 'public', page: 'adopted-resolutions' };
+  }
+  if (path === '/deliberation-resolutions') {
+    return { route: 'public', page: 'deliberation-resolutions' };
+  }
+  if (path === '/about') {
+    return { route: 'public', page: 'about' };
+  }
+  return { route: 'public', page: 'home' };
+}
+
+function getPathForPublicPage(page: PublicPage): string {
+  switch (page) {
+    case 'home':
+      return '/';
+    case 'featured-uploads':
+      return '/featured-uploads';
+    case 'highlights':
+      return '/highlights';
+    case 'adopted-resolutions':
+      return '/adopted-resolutions';
+    case 'deliberation-resolutions':
+      return '/deliberation-resolutions';
+    case 'about':
+      return '/about';
+  }
 }
 
 export default function App() {
-  const [route, setRoute] = useState<'public' | 'secretariat'>(() =>
-    isSecretariatPath() ? 'secretariat' : 'public'
-  );
+  const initial = parseLocation();
+  const [route, setRoute] = useState<'public' | 'secretariat'>(initial.route);
+  const [publicPage, setPublicPage] = useState<PublicPage>(initial.page);
   // Auth token stored strictly in React memory (never localStorage/sessionStorage)
   const [authToken, setAuthToken] = useState<string | null>(null);
 
   useEffect(() => {
     const onPopState = () => {
-      setRoute(isSecretariatPath() ? 'secretariat' : 'public');
+      const next = parseLocation();
+      setRoute(next.route);
+      setPublicPage(next.page);
+      window.scrollTo({ top: 0 });
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigateTo = useCallback((target: 'public' | 'secretariat') => {
-    const nextPath = target === 'secretariat' ? '/secretariat' : '/';
+  const navigateToSecretariat = useCallback(() => {
+    if (window.location.pathname !== '/secretariat') {
+      window.history.pushState({}, '', '/secretariat');
+    }
+    setRoute('secretariat');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const navigatePublicPage = useCallback((page: PublicPage) => {
+    const nextPath = getPathForPublicPage(page);
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
-    setRoute(target);
+    setRoute('public');
+    setPublicPage(page);
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -45,7 +94,7 @@ export default function App() {
       return (
         <SecretariatLogin
           onSuccess={(token) => setAuthToken(token)}
-          onBackToSite={() => navigateTo('public')}
+          onBackToSite={() => navigatePublicPage('home')}
         />
       );
     }
@@ -55,10 +104,16 @@ export default function App() {
         token={authToken}
         onTokenUpdate={(newToken) => setAuthToken(newToken)}
         onLogout={handleLogout}
-        onViewPublicSite={() => navigateTo('public')}
+        onViewPublicSite={() => navigatePublicPage('home')}
       />
     );
   }
 
-  return <PublicPortal onOpenSecretariat={() => navigateTo('secretariat')} />;
+  return (
+    <PublicPortal
+      activePage={publicPage}
+      onNavigatePage={navigatePublicPage}
+      onOpenSecretariat={navigateToSecretariat}
+    />
+  );
 }

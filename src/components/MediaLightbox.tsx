@@ -79,7 +79,7 @@ export function MediaLightbox({ item, onClose }: MediaLightboxProps) {
             <div>
               {item.isTopUpload && (
                 <p className="text-xs font-semibold tracking-wide text-[#B45309] mb-2">
-                  Featured Top Upload
+                  Featured Highlight
                 </p>
               )}
               <h3 className="font-display text-2xl font-bold leading-snug text-[#18181B]">

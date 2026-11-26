@@ -399,12 +399,12 @@ export function SecretariatDashboard({
                     </div>
 
                     <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#F59E0B] bg-white p-5">
-                      <p className="text-xs font-medium text-[#D97706]">Top Uploads</p>
+                      <p className="text-xs font-medium text-[#D97706]">Highlights Today</p>
                       <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#18181B]">
                         {overview.topUploads}
                       </p>
                       <p className="mt-1 text-xs text-[#57534E]">
-                        Designated for spotlight showcase
+                        Featured on homepage &amp; Dec 5–8
                       </p>
                     </div>
 

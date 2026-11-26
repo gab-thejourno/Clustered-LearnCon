@@ -10,6 +10,9 @@ export interface SiteContent {
   topEyebrow: string;
   topTitle: string;
   topDescription: string;
+  videoEyebrow: string;
+  videoTitle: string;
+  videoDescription: string;
   galleryEyebrow: string;
   galleryTitle: string;
   adoptedEyebrow: string;
@@ -47,9 +50,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   heroLogoTitle: "Learners' Convergence Philippines",
   heroLogoSubtitle: 'Cluster 4 – Mindanao Cluster · Official Documentation Portal',
   topEyebrow: 'Secretariat Curated Distinction',
-  topTitle: 'Top Uploads',
+  topTitle: 'Highlights Today',
   topDescription:
     'Outstanding documentation selected by the Convergence Secretariat for exemplary regional leadership, documentation clarity, and learner participation.',
+  videoEyebrow: 'Official Convergence Reels',
+  videoTitle: 'Video Highlights',
+  videoDescription:
+    'Embedded YouTube recaps, plenary sessions, and regional stories curated by the Secretariat.',
   galleryEyebrow: 'Centralized Media Archive',
   galleryTitle: 'Featured Uploads & Public Gallery',
   adoptedEyebrow: 'Official Policy Archive · Ratified',

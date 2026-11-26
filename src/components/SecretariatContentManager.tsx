@@ -237,7 +237,7 @@ export function SecretariatContentManager({
             }`}
           >
             <Star className={`h-3.5 w-3.5 ${topOnly ? 'fill-[#D97706] text-[#D97706]' : ''}`} />
-            <span>Top Uploads</span>
+            <span>Highlights Today</span>
           </button>
         </div>
       </div>
@@ -261,7 +261,7 @@ export function SecretariatContentManager({
                 <th className="py-3 px-4">Contributor</th>
                 <th className="py-3 px-4">Categories</th>
                 <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Top Upload</th>
+                <th className="py-3 px-4">Highlights Today</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -549,7 +549,7 @@ export function SecretariatContentManager({
                     onChange={(e) => setEditTop(e.target.checked)}
                     className="h-4 w-4 accent-[#1D4ED8]"
                   />
-                  <span>Feature as Top Upload</span>
+                  <span>Feature in Highlights Today</span>
                 </label>
 
                 <div className="flex items-center gap-2">

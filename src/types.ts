@@ -1,3 +1,11 @@
+export type PublicPage =
+  | 'home'
+  | 'featured-uploads'
+  | 'highlights'
+  | 'adopted-resolutions'
+  | 'deliberation-resolutions'
+  | 'about';
+
 export interface Category {
   id: number;
   name: string;

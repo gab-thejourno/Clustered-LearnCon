@@ -414,7 +414,12 @@ export function SecretariatUploadForm({
                     isTopUpload ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[#78716C]'
                   }`}
                 />
-                <span>Feature as Top Upload</span>
+                <span>
+                  Feature in Highlights Today
+                  <span className="block text-[11px] font-normal text-[#78716C]">
+                    Shown on Homepage (incl. Dec 5–8 &amp; Video Highlights)
+                  </span>
+                </span>
               </span>
               <input
                 type="checkbox"
