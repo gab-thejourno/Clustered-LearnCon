@@ -1,11 +1,8 @@
-name = "cluster4-mindanao-convergence"
-compatibility_date = "2025-04-01"
+name = "clustered-learncon"
+compatibility_date = "2024-11-01"
 pages_build_output_dir = "dist"
 
-# Bind your Cloudflare D1 database in the Cloudflare Pages Dashboard
-# (Settings -> Functions -> D1 database bindings) with variable name: DB
-# Or uncomment below when deploying via Wrangler CLI:
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "cluster4-convergence-db"
-# database_id = "fd01e165-2aab-4ca6-8b00-84eef67ac84f"
+[[d1_databases]]
+binding = "DB"
+database_name = "social-db"
+database_id = "fd01e165-2aab-4ca6-8b00-84eef67ac84f"
