@@ -8,4 +8,4 @@ pages_build_output_dir = "dist"
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "cluster4-convergence-db"
-# database_id = "<YOUR_D1_DATABASE_ID>"
+# database_id = "fd01e165-2aab-4ca6-8b00-84eef67ac84f"
