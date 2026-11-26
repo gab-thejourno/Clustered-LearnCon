@@ -47,6 +47,13 @@ CREATE TABLE IF NOT EXISTS upload_categories (
   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS homepage_slots (
+  slot TEXT PRIMARY KEY CHECK (slot IN ('hero', 'about')),
+  upload_id INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (upload_id) REFERENCES uploads(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS resolutions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   type TEXT NOT NULL CHECK (type IN ('adopted', 'deliberation')),

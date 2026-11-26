@@ -28,6 +28,7 @@ export interface UploadItem {
   supportingDocName: string;
   supportingDocMime: string;
   isTopUpload: boolean;
+  homepageSlot?: 'hero' | 'about' | null;
   status: 'draft' | 'published';
   uploadDate: string;
   categories: Category[];

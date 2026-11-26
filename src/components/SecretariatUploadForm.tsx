@@ -35,6 +35,7 @@ export function SecretariatUploadForm({
   const [uploadDate, setUploadDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
   const [isTopUpload, setIsTopUpload] = useState(false);
+  const [homepageSlot, setHomepageSlot] = useState<'' | 'hero' | 'about'>('');
   const [status, setStatus] = useState<'published' | 'draft'>('published');
 
   const [uploading, setUploading] = useState(false);
@@ -81,6 +82,7 @@ export function SecretariatUploadForm({
     setUploadDate(new Date().toISOString().slice(0, 10));
     setSelectedCategoryIds([]);
     setIsTopUpload(false);
+    setHomepageSlot('');
     setStatus('published');
     if (mediaInputRef.current) mediaInputRef.current.value = '';
   };
@@ -120,6 +122,9 @@ export function SecretariatUploadForm({
     fd.append('uploadDate', uploadDate);
     fd.append('categoryIds', JSON.stringify(selectedCategoryIds));
     fd.append('isTopUpload', String(isTopUpload));
+    if (mediaMode === 'photo' && homepageSlot) {
+      fd.append('homepageSlot', homepageSlot);
+    }
     fd.append('status', status);
 
     setUploading(true);
@@ -186,6 +191,7 @@ export function SecretariatUploadForm({
                   type="button"
                   onClick={() => {
                     setMediaMode('video');
+                    setHomepageSlot('');
                     setError('');
                   }}
                   className={`inline-flex items-center justify-center gap-2 rounded-md py-2 text-xs font-medium transition-colors ${
@@ -432,7 +438,10 @@ export function SecretariatUploadForm({
               </button>
               <button
                 type="button"
-                onClick={() => setStatus('draft')}
+                onClick={() => {
+                  setStatus('draft');
+                  setHomepageSlot('');
+                }}
                 className={`flex-1 rounded-md py-2 text-xs font-medium transition-colors ${
                   status === 'draft'
                     ? 'bg-[#18181B] text-white'
@@ -443,6 +452,48 @@ export function SecretariatUploadForm({
               </button>
             </div>
           </div>
+
+          {mediaMode === 'photo' && (
+            <div className="rounded-lg border border-[#E4E0D8] bg-[#F9F8F5] p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#44403C]">
+                  Homepage Featured Photo Slot
+                </span>
+                <span className="text-[11px] text-[#78716C]">
+                  Replaces the temporary logo on the home page
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[
+                  { value: '' as const, label: 'Gallery / Auto' },
+                  { value: 'hero' as const, label: 'Homepage Banner (Photo 1)' },
+                  { value: 'about' as const, label: 'About Section (Photo 2)' },
+                ].map((opt) => {
+                  const active = homepageSlot === opt.value;
+                  return (
+                    <button
+                      key={opt.value || 'auto'}
+                      type="button"
+                      onClick={() => {
+                        setHomepageSlot(opt.value);
+                        if (opt.value) {
+                          setIsTopUpload(true);
+                          setStatus('published');
+                        }
+                      }}
+                      className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors text-left ${
+                        active
+                          ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                          : 'border-[#D6D0C4] bg-white text-[#44403C] hover:border-[#2563EB]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {uploading && (
             <div className="space-y-1.5">

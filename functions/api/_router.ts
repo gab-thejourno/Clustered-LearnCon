@@ -169,11 +169,68 @@ async function fetchCategoriesForUploads(
   return map;
 }
 
+let homepageSlotsEnsured = false;
+
+async function ensureHomepageSlotsTable(db: D1Database): Promise<void> {
+  if (homepageSlotsEnsured) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS homepage_slots (
+        slot TEXT PRIMARY KEY CHECK (slot IN ('hero', 'about')),
+        upload_id INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (upload_id) REFERENCES uploads(id) ON DELETE CASCADE
+      )`
+    )
+    .run();
+  homepageSlotsEnsured = true;
+}
+
+async function fetchHomepageSlotsForUploads(
+  db: D1Database,
+  uploadIds: number[]
+): Promise<Map<number, 'hero' | 'about'>> {
+  const map = new Map<number, 'hero' | 'about'>();
+  if (uploadIds.length === 0) return map;
+
+  await ensureHomepageSlotsTable(db);
+  const placeholders = uploadIds.map(() => '?').join(',');
+  const result = await db
+    .prepare(`SELECT slot, upload_id FROM homepage_slots WHERE upload_id IN (${placeholders})`)
+    .bind(...uploadIds)
+    .all<{ slot: 'hero' | 'about'; upload_id: number }>();
+
+  for (const r of result.results) {
+    map.set(Number(r.upload_id), r.slot);
+  }
+  return map;
+}
+
+async function assignHomepageSlot(
+  db: D1Database,
+  uploadId: number,
+  slot: 'hero' | 'about' | 'none'
+): Promise<void> {
+  await ensureHomepageSlotsTable(db);
+  await db.prepare('DELETE FROM homepage_slots WHERE upload_id = ?').bind(uploadId).run();
+  if (slot === 'hero' || slot === 'about') {
+    await db
+      .prepare(
+        `INSERT INTO homepage_slots (slot, upload_id, updated_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT(slot) DO UPDATE SET upload_id = excluded.upload_id, updated_at = excluded.updated_at`
+      )
+      .bind(slot, uploadId)
+      .run();
+  }
+}
+
 async function mapUploads(env: PagesEnv, rows: RawUploadRow[]): Promise<UploadItem[]> {
-  const catMap = await fetchCategoriesForUploads(
-    env.DB,
-    rows.map((r) => Number(r.id))
-  );
+  const ids = rows.map((r) => Number(r.id));
+  const [catMap, slotMap] = await Promise.all([
+    fetchCategoriesForUploads(env.DB, ids),
+    fetchHomepageSlotsForUploads(env.DB, ids),
+  ]);
   return rows.map((r) => {
     const id = Number(r.id);
     const ytId = extractYouTubeIdFromMediaKey(r.media_key);
@@ -203,6 +260,7 @@ async function mapUploads(env: PagesEnv, rows: RawUploadRow[]): Promise<UploadIt
       supportingDocName: r.supporting_doc_name,
       supportingDocMime: r.supporting_doc_mime,
       isTopUpload: Number(r.is_top_upload) === 1,
+      homepageSlot: slotMap.get(id) ?? null,
       status: r.status,
       uploadDate: r.upload_date,
       categories: catMap.get(id) || [],
@@ -357,6 +415,55 @@ export async function handleApiRequest(
         )
         .all<RawUploadRow>();
       return json({ uploads: await mapUploads(env, result.results) });
+    }
+
+    if (method === 'GET' && path === '/api/uploads/homepage') {
+      await ensureHomepageSlotsTable(db);
+      const [explicitRes, topPhotosRes] = await Promise.all([
+        db
+          .prepare(
+            `SELECT hs.slot, u.*
+             FROM homepage_slots hs
+             JOIN uploads u ON u.id = hs.upload_id
+             WHERE u.status = 'published' AND u.media_type = 'photo'`
+          )
+          .all<RawUploadRow & { slot: 'hero' | 'about' }>(),
+        db
+          .prepare(
+            `SELECT * FROM uploads
+             WHERE status = 'published' AND is_top_upload = 1 AND media_type = 'photo'
+             ORDER BY upload_date DESC, created_at DESC
+             LIMIT 8`
+          )
+          .all<RawUploadRow>(),
+      ]);
+
+      let heroRow: RawUploadRow | null = null;
+      let aboutRow: RawUploadRow | null = null;
+
+      for (const row of explicitRes.results) {
+        if (row.slot === 'hero') heroRow = row;
+        if (row.slot === 'about') aboutRow = row;
+      }
+
+      if (!heroRow) {
+        heroRow =
+          topPhotosRes.results.find((r) => Number(r.id) !== Number(aboutRow?.id ?? -1)) || null;
+      }
+      if (!aboutRow) {
+        aboutRow =
+          topPhotosRes.results.find((r) => Number(r.id) !== Number(heroRow?.id ?? -1)) || null;
+      }
+
+      const toMap: RawUploadRow[] = [];
+      if (heroRow) toMap.push(heroRow);
+      if (aboutRow && Number(aboutRow.id) !== Number(heroRow?.id ?? -1)) toMap.push(aboutRow);
+      const mapped = toMap.length > 0 ? await mapUploads(env, toMap) : [];
+
+      return json({
+        hero: heroRow ? mapped.find((m) => m.id === Number(heroRow!.id)) ?? null : null,
+        about: aboutRow ? mapped.find((m) => m.id === Number(aboutRow!.id)) ?? null : null,
+      });
     }
 
     if (method === 'GET' && path === '/api/uploads') {
@@ -733,6 +840,9 @@ export async function handleApiRequest(
       const affiliation = String(formData.get('affiliation') ?? '').trim();
       const categoryIds = parseCategoryIds(formData.get('categoryIds'));
       const isTopUpload = parseBool(formData.get('isTopUpload')) ? 1 : 0;
+      const homepageSlotRaw = String(formData.get('homepageSlot') ?? '').trim();
+      const homepageSlot =
+        homepageSlotRaw === 'hero' || homepageSlotRaw === 'about' ? homepageSlotRaw : null;
       const status = formData.get('status') === 'draft' ? 'draft' : 'published';
       const uploadDate = getSafeDateString(formData.get('uploadDate'));
 
@@ -746,6 +856,14 @@ export async function handleApiRequest(
 
       if (categoryIds.length === 0) {
         return json({ error: 'Please select at least one category.' }, 400, true);
+      }
+
+      if (homepageSlot && mediaType !== 'photo') {
+        return json(
+          { error: 'Only photograph uploads can be featured in a homepage image slot.' },
+          400,
+          true
+        );
       }
 
       let mediaStoredKey = '';
@@ -809,6 +927,10 @@ export async function handleApiRequest(
               .bind(insertedId, catId)
           );
           await db.batch(catStmts);
+        }
+
+        if (homepageSlot && status === 'published' && insertedId > 0) {
+          await assignHomepageSlot(db, insertedId, homepageSlot);
         }
 
         const created = await db
@@ -931,6 +1053,10 @@ export async function handleApiRequest(
         .bind(newMediaType, newMediaKey, newMediaMime, newMediaSize, newOrigName, id)
         .run();
 
+      if (newMediaType === 'video') {
+        await assignHomepageSlot(db, id, 'none');
+      }
+
       if (
         existing.media_key &&
         existing.media_key !== newMediaKey &&
@@ -1038,7 +1164,37 @@ export async function handleApiRequest(
           }
         }
 
+        const hasHomepageSlotUpdate = body.homepageSlot !== undefined;
+        const requestedSlot =
+          body.homepageSlot === 'hero' || body.homepageSlot === 'about'
+            ? body.homepageSlot
+            : 'none';
+
+        if (hasHomepageSlotUpdate && (requestedSlot === 'hero' || requestedSlot === 'about')) {
+          if (existing.media_type !== 'photo') {
+            return json(
+              { error: 'Only photograph uploads can be assigned to a homepage slot.' },
+              400,
+              true
+            );
+          }
+          if (status !== 'published') {
+            return json(
+              { error: 'Only published photographs can be assigned to a homepage slot.' },
+              400,
+              true
+            );
+          }
+        }
+
         await db.batch(stmts);
+
+        if (status === 'draft') {
+          await assignHomepageSlot(db, id, 'none');
+        } else if (hasHomepageSlotUpdate) {
+          await assignHomepageSlot(db, id, requestedSlot);
+        }
+
         const updated = await db
           .prepare('SELECT * FROM uploads WHERE id = ?')
           .bind(id)
@@ -1051,7 +1207,9 @@ export async function handleApiRequest(
       }
 
       if (method === 'DELETE') {
+        await ensureHomepageSlotsTable(db);
         await db.batch([
+          db.prepare('DELETE FROM homepage_slots WHERE upload_id = ?').bind(id),
           db.prepare('DELETE FROM upload_categories WHERE upload_id = ?').bind(id),
           db.prepare('DELETE FROM uploads WHERE id = ?').bind(id),
         ]);

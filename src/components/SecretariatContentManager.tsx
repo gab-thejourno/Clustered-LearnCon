@@ -35,6 +35,7 @@ export function SecretariatContentManager({
   const [editDate, setEditDate] = useState('');
   const [editCategories, setEditCategories] = useState<number[]>([]);
   const [editTop, setEditTop] = useState(false);
+  const [editHomepageSlot, setEditHomepageSlot] = useState<'none' | 'hero' | 'about'>('none');
   const [editStatus, setEditStatus] = useState<'published' | 'draft'>('published');
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
@@ -93,6 +94,7 @@ export function SecretariatContentManager({
     setEditDate(item.uploadDate);
     setEditCategories(item.categories.map((c) => c.id));
     setEditTop(item.isTopUpload);
+    setEditHomepageSlot(item.homepageSlot || 'none');
     setEditStatus(item.status);
     setEditError('');
   };
@@ -115,6 +117,7 @@ export function SecretariatContentManager({
         uploadDate: editDate,
         categoryIds: editCategories,
         isTopUpload: editTop,
+        homepageSlot: editingItem.mediaType === 'photo' ? editHomepageSlot : undefined,
         status: editStatus,
       });
       setEditingItem(null);
@@ -316,23 +319,35 @@ export function SecretariatContentManager({
                   </td>
 
                   <td className="py-3 px-4">
-                    <button
-                      type="button"
-                      disabled={busyId === item.id}
-                      onClick={() => void toggleTopUpload(item)}
-                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                        item.isTopUpload
-                          ? 'border-amber-300 bg-amber-50 text-amber-900'
-                          : 'border-[#D6D0C4] bg-white text-[#57534E] hover:border-[#18181B]'
-                      }`}
-                    >
-                      <Star
-                        className={`h-3.5 w-3.5 ${
-                          item.isTopUpload ? 'fill-amber-600 text-amber-600' : ''
+                    <div className="flex flex-col items-start gap-1">
+                      <button
+                        type="button"
+                        disabled={busyId === item.id}
+                        onClick={() => void toggleTopUpload(item)}
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                          item.isTopUpload
+                            ? 'border-amber-300 bg-amber-50 text-amber-900'
+                            : 'border-[#D6D0C4] bg-white text-[#57534E] hover:border-[#18181B]'
                         }`}
-                      />
-                      <span>{item.isTopUpload ? 'Featured' : 'Standard'}</span>
-                    </button>
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            item.isTopUpload ? 'fill-amber-600 text-amber-600' : ''
+                          }`}
+                        />
+                        <span>{item.isTopUpload ? 'Featured' : 'Standard'}</span>
+                      </button>
+                      {item.homepageSlot === 'hero' && (
+                        <span className="text-[11px] font-semibold text-[#2563EB]">
+                          Homepage Banner
+                        </span>
+                      )}
+                      {item.homepageSlot === 'about' && (
+                        <span className="text-[11px] font-semibold text-[#16A34A]">
+                          About Photo
+                        </span>
+                      )}
+                    </div>
                   </td>
 
                   <td className="py-3 px-4">
@@ -498,6 +513,34 @@ export function SecretariatContentManager({
                 </div>
               </div>
 
+              {editingItem.mediaType === 'photo' && (
+                <div className="rounded-lg border border-[#E4E0D8] bg-[#F9F8F5] p-3.5">
+                  <label
+                    htmlFor="edit-homepage-slot"
+                    className="block text-xs font-medium text-[#44403C] mb-1.5"
+                  >
+                    Homepage Featured Photo Placement
+                  </label>
+                  <select
+                    id="edit-homepage-slot"
+                    value={editHomepageSlot}
+                    onChange={(e) => {
+                      const val = e.target.value as 'none' | 'hero' | 'about';
+                      setEditHomepageSlot(val);
+                      if (val !== 'none') {
+                        setEditStatus('published');
+                        setEditTop(true);
+                      }
+                    }}
+                    className="w-full rounded-lg border border-[#D6D0C4] bg-white px-3 py-2 text-xs font-medium text-[#18181B]"
+                  >
+                    <option value="none">Gallery / Auto (No explicit homepage pin)</option>
+                    <option value="hero">Homepage Banner (Photo 1)</option>
+                    <option value="about">About Section (Photo 2)</option>
+                  </select>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EFECE6] pt-4">
                 <label className="inline-flex items-center gap-2 text-sm font-medium text-[#18181B]">
                   <input
@@ -512,7 +555,13 @@ export function SecretariatContentManager({
                 <div className="flex items-center gap-2">
                   <select
                     value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as 'published' | 'draft')}
+                    onChange={(e) => {
+                      const nextStatus = e.target.value as 'published' | 'draft';
+                      setEditStatus(nextStatus);
+                      if (nextStatus === 'draft') {
+                        setEditHomepageSlot('none');
+                      }
+                    }}
                     className="rounded-lg border border-[#D6D0C4] px-3 py-2 text-xs font-medium"
                   >
                     <option value="published">Published</option>

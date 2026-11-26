@@ -370,8 +370,8 @@ export function SecretariatDashboard({
 
                   {/* 6 Key Overview Metrics */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <div className="rounded-xl border border-[#E2DDD5] bg-white p-5">
-                      <p className="text-xs font-medium text-[#78716C]">Total Uploads</p>
+                    <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#2563EB] bg-white p-5">
+                      <p className="text-xs font-medium text-[#2563EB]">Total Uploads</p>
                       <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#18181B]">
                         {overview.totalUploads}
                       </p>
@@ -381,16 +381,16 @@ export function SecretariatDashboard({
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-[#E2DDD5] bg-white p-5">
-                      <p className="text-xs font-medium text-[#78716C]">Published Submissions</p>
+                    <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#16A34A] bg-white p-5">
+                      <p className="text-xs font-medium text-[#15803D]">Published Submissions</p>
                       <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#18181B]">
                         {overview.publishedUploads}
                       </p>
                       <p className="mt-1 text-xs text-[#57534E]">Visible in public gallery</p>
                     </div>
 
-                    <div className="rounded-xl border border-[#E2DDD5] bg-white p-5">
-                      <p className="text-xs font-medium text-[#78716C]">Top Uploads</p>
+                    <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#F59E0B] bg-white p-5">
+                      <p className="text-xs font-medium text-[#D97706]">Top Uploads</p>
                       <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#18181B]">
                         {overview.topUploads}
                       </p>
@@ -399,24 +399,24 @@ export function SecretariatDashboard({
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-[#E2DDD5] bg-white p-5">
-                      <p className="text-xs font-medium text-[#78716C]">Total Categories</p>
+                    <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#E11D48] bg-white p-5">
+                      <p className="text-xs font-medium text-[#BE123C]">Total Categories</p>
                       <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#18181B]">
                         {overview.categories}
                       </p>
                       <p className="mt-1 text-xs text-[#57534E]">Synced with navigation header</p>
                     </div>
 
-                    <div className="rounded-xl border border-[#E2DDD5] bg-white p-5">
-                      <p className="text-xs font-medium text-[#78716C]">Adopted Resolutions</p>
+                    <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#16A34A] bg-white p-5">
+                      <p className="text-xs font-medium text-[#15803D]">Adopted Resolutions</p>
                       <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#18181B]">
                         {overview.adoptedResolutions}
                       </p>
                       <p className="mt-1 text-xs text-[#57534E]">Officially ratified archive</p>
                     </div>
 
-                    <div className="rounded-xl border border-[#E2DDD5] bg-white p-5">
-                      <p className="text-xs font-medium text-[#78716C]">
+                    <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#E11D48] bg-white p-5">
+                      <p className="text-xs font-medium text-[#BE123C]">
                         Resolutions for Deliberation
                       </p>
                       <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#18181B]">

@@ -1,15 +1,17 @@
 interface ConvergenceLogoProps {
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   variant?: 'core' | 'seal';
   className?: string;
 }
 
 const LOGO_PATH = '/assets/aistudio/image_bc14d525.png';
 
-const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
+const SIZE_CLASSES: Record<'sm' | 'md' | 'lg' | 'xl' | '2xl', string> = {
   sm: 'h-9 w-9',
   md: 'h-12 w-12',
   lg: 'h-20 w-20',
+  xl: 'h-32 w-32',
+  '2xl': 'h-44 w-44 sm:h-52 sm:w-52',
 };
 
 export function ConvergenceLogo({

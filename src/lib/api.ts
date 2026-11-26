@@ -51,6 +51,11 @@ export const publicApi = {
     return data.uploads;
   },
 
+  async getHomepageFeatured(): Promise<{ hero: UploadItem | null; about: UploadItem | null }> {
+    const res = await fetch('/api/uploads/homepage');
+    return parseJsonResponse<{ hero: UploadItem | null; about: UploadItem | null }>(res);
+  },
+
   async getUploads(params: {
     q?: string;
     category?: string;
@@ -211,6 +216,7 @@ export const adminApi = {
       affiliation?: string;
       categoryIds?: number[];
       isTopUpload?: boolean;
+      homepageSlot?: 'hero' | 'about' | 'none' | null;
       status?: 'draft' | 'published';
       uploadDate?: string;
     }

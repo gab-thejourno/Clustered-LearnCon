@@ -45,6 +45,12 @@ export function PublicHeader({
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E4E0D8] bg-[#F9F8F5]/95 backdrop-blur-sm">
+      <div className="grid grid-cols-4 h-1 w-full">
+        <div className="bg-[#2563EB]" />
+        <div className="bg-[#E11D48]" />
+        <div className="bg-[#F59E0B]" />
+        <div className="bg-[#16A34A]" />
+      </div>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-3 sm:px-6 lg:px-8">
         <a
           href="#home"
@@ -54,7 +60,7 @@ export function PublicHeader({
           }}
           className="inline-flex items-center gap-3 font-display text-base sm:text-lg font-bold tracking-tight text-[#18181B] whitespace-nowrap shrink-0"
         >
-          <ConvergenceLogo size="sm" variant="core" />
+          <ConvergenceLogo size="sm" variant="core" className="ring-2 ring-[#2563EB]/20" />
           <span>Cluster 4 Convergence</span>
         </a>
 
