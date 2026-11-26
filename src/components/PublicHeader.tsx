@@ -4,6 +4,7 @@ import type { Category } from '../types.ts';
 import { ConvergenceLogo } from './ConvergenceLogo.tsx';
 
 interface PublicHeaderProps {
+  headerTitle?: string;
   categories: Category[];
   selectedCategorySlug: string;
   onSelectCategory: (slug: string) => void;
@@ -11,6 +12,7 @@ interface PublicHeaderProps {
 }
 
 export function PublicHeader({
+  headerTitle = 'Cluster 4 Convergence',
   categories,
   selectedCategorySlug,
   onSelectCategory,
@@ -61,7 +63,7 @@ export function PublicHeader({
           className="inline-flex items-center gap-3 font-display text-base sm:text-lg font-bold tracking-tight text-[#18181B] whitespace-nowrap shrink-0"
         >
           <ConvergenceLogo size="sm" variant="core" className="ring-2 ring-[#2563EB]/20" />
-          <span>Cluster 4 Convergence</span>
+          <span>{headerTitle}</span>
         </a>
 
         {/* Desktop Navigation */}

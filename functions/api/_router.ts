@@ -1,5 +1,10 @@
 import { parseGoogleDriveUrl } from '../../src/lib/gdrive.ts';
 import {
+  DEFAULT_SITE_CONTENT,
+  SITE_CONTENT_KEYS,
+  type SiteContent,
+} from '../../src/lib/siteContent.ts';
+import {
   extractYouTubeIdFromMediaKey,
   parseYouTubeUrl,
 } from '../../src/lib/youtube.ts';
@@ -167,6 +172,36 @@ async function fetchCategoriesForUploads(
     map.set(uid, list);
   }
   return map;
+}
+
+let siteContentEnsured = false;
+
+async function ensureSiteContentTable(db: D1Database): Promise<void> {
+  if (siteContentEnsured) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS site_content (
+        content_key TEXT PRIMARY KEY,
+        content_value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`
+    )
+    .run();
+  siteContentEnsured = true;
+}
+
+async function readSiteContent(db: D1Database): Promise<SiteContent> {
+  await ensureSiteContentTable(db);
+  const res = await db
+    .prepare('SELECT content_key, content_value FROM site_content')
+    .all<{ content_key: string; content_value: string }>();
+  const merged: SiteContent = { ...DEFAULT_SITE_CONTENT };
+  for (const row of res.results) {
+    if (row.content_key in merged && typeof row.content_value === 'string') {
+      merged[row.content_key as keyof SiteContent] = row.content_value;
+    }
+  }
+  return merged;
 }
 
 let homepageSlotsEnsured = false;
@@ -550,6 +585,11 @@ export async function handleApiRequest(
         .all<RawResolutionRow>();
 
       return json({ resolutions: rows.results.map((r) => mapResolution(env, r)) });
+    }
+
+    if (method === 'GET' && path === '/api/site-content') {
+      const content = await readSiteContent(db);
+      return json({ content });
     }
 
     // =========================================================================
@@ -1481,6 +1521,55 @@ export async function handleApiRequest(
         }
         return json({ ok: true }, 200, true);
       }
+    }
+
+    // =========================================================================
+    // PROTECTED MAIN PAGE TEXT MANAGEMENT
+    // =========================================================================
+    if (method === 'PUT' && path === '/api/admin/site-content') {
+      await ensureSiteContentTable(db);
+      const body = await readJsonBody(request);
+
+      if (body.reset === true) {
+        await db.prepare('DELETE FROM site_content').run();
+        const resetContent = await readSiteContent(db);
+        return json({ content: resetContent }, 200, true);
+      }
+
+      const incoming =
+        typeof body.content === 'object' && body.content !== null
+          ? (body.content as Record<string, unknown>)
+          : null;
+
+      if (!incoming) {
+        return json({ error: 'Content payload is required.' }, 400, true);
+      }
+
+      const stmts = [];
+      for (const key of SITE_CONTENT_KEYS) {
+        if (typeof incoming[key] === 'string') {
+          const val = incoming[key].trim().slice(0, 2000);
+          if (!val) {
+            return json({ error: `Field "${key}" cannot be left empty.` }, 400, true);
+          }
+          stmts.push(
+            db
+              .prepare(
+                `INSERT INTO site_content (content_key, content_value, updated_at)
+                 VALUES (?, ?, datetime('now'))
+                 ON CONFLICT(content_key) DO UPDATE SET content_value = excluded.content_value, updated_at = excluded.updated_at`
+              )
+              .bind(key, val)
+          );
+        }
+      }
+
+      if (stmts.length > 0) {
+        await db.batch(stmts);
+      }
+
+      const updatedContent = await readSiteContent(db);
+      return json({ content: updatedContent }, 200, true);
     }
 
     return json({ error: 'API route not found.' }, 404);

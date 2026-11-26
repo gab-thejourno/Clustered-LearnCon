@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDate, publicApi } from '../lib/api.ts';
+import { DEFAULT_SITE_CONTENT, type SiteContent } from '../lib/siteContent.ts';
 import type { Category, PublicStats, ResolutionItem, UploadItem } from '../types.ts';
 import { ConvergenceLogo } from './ConvergenceLogo.tsx';
 import { MediaLightbox } from './MediaLightbox.tsx';
@@ -31,6 +32,7 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
   const [topUploads, setTopUploads] = useState<UploadItem[]>([]);
   const [heroPhoto, setHeroPhoto] = useState<UploadItem | null>(null);
   const [aboutPhoto, setAboutPhoto] = useState<UploadItem | null>(null);
+  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [galleryUploads, setGalleryUploads] = useState<UploadItem[]>([]);
   const [galleryTotal, setGalleryTotal] = useState(0);
   const [galleryHasMore, setGalleryHasMore] = useState(false);
@@ -64,14 +66,16 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
 
   const loadInitialMetadata = useCallback(async () => {
     try {
-      const [cats, publicStats, top, homepageFeatured, adopted, deliberation] = await Promise.all([
-        publicApi.getCategories(),
-        publicApi.getStats(),
-        publicApi.getTopUploads(),
-        publicApi.getHomepageFeatured(),
-        publicApi.getResolutions({ type: 'adopted' }),
-        publicApi.getResolutions({ type: 'deliberation' }),
-      ]);
+      const [cats, publicStats, top, homepageFeatured, adopted, deliberation, pageText] =
+        await Promise.all([
+          publicApi.getCategories(),
+          publicApi.getStats(),
+          publicApi.getTopUploads(),
+          publicApi.getHomepageFeatured(),
+          publicApi.getResolutions({ type: 'adopted' }),
+          publicApi.getResolutions({ type: 'deliberation' }),
+          publicApi.getSiteContent(),
+        ]);
       setCategories(cats);
       setStats(publicStats);
       setTopUploads(top);
@@ -81,6 +85,7 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
       setAboutImgFailed(false);
       setAdoptedResolutions(adopted);
       setDeliberationResolutions(deliberation);
+      setSiteContent(pageText);
     } catch {
       // Handled gracefully by empty states
     }
@@ -155,6 +160,7 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
   return (
     <div className="min-h-screen flex flex-col bg-[#F9F8F5] text-[#18181B]">
       <PublicHeader
+        headerTitle={siteContent.headerTitle}
         categories={categories}
         selectedCategorySlug={selectedCategorySlug}
         onSelectCategory={setSelectedCategorySlug}
@@ -179,15 +185,13 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
                   </div>
 
                   <p className="text-xs font-semibold tracking-widest uppercase text-[#2563EB]">
-                    Cluster 4 – Mindanao Cluster
+                    {siteContent.heroEyebrow}
                   </p>
                   <h1 className="mt-3 font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-bold tracking-tight leading-[1.1] text-[#18181B] text-balance">
-                    Clustered Regional Learners Convergence
+                    {siteContent.heroTitle}
                   </h1>
                   <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-[#44403C]">
-                    The official digital archive and policy repository documenting the assemblies,
-                    collaborative workshops, learner-led initiatives, and regional resolutions of
-                    student leaders across Mindanao.
+                    {siteContent.heroDescription}
                   </p>
                 </div>
 
@@ -197,14 +201,14 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
                     onClick={() => scrollToSection('featured-uploads')}
                     className="rounded-lg bg-[#2563EB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
                   >
-                    Browse Documentation
+                    {siteContent.heroPrimaryCta}
                   </button>
                   <button
                     type="button"
                     onClick={() => scrollToSection('adopted-resolutions')}
                     className="rounded-lg border border-[#16A34A]/40 bg-white px-5 py-3 text-sm font-medium text-[#15803D] hover:border-[#16A34A] hover:bg-[#F0FDF4] transition-colors whitespace-nowrap shrink-0"
                   >
-                    Adopted Resolutions
+                    {siteContent.heroSecondaryCta}
                   </button>
                 </div>
               </div>
@@ -262,10 +266,10 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
                         </div>
                       </div>
                       <p className="mt-5 font-display text-base sm:text-lg font-bold text-[#18181B]">
-                        Learners&apos; Convergence Philippines
+                        {siteContent.heroLogoTitle}
                       </p>
                       <p className="mt-1 text-xs font-medium text-[#57534E]">
-                        Cluster 4 – Mindanao Cluster · Official Documentation Portal
+                        {siteContent.heroLogoSubtitle}
                       </p>
                       <div className="mt-4 flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-[#2563EB]" />
@@ -326,15 +330,14 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/15 pb-6">
               <div>
                 <p className="text-xs font-semibold tracking-widest uppercase text-[#FBBF24]">
-                  Secretariat Curated Distinction
+                  {siteContent.topEyebrow}
                 </p>
                 <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                  Top Uploads
+                  {siteContent.topTitle}
                 </h2>
               </div>
               <p className="max-w-md text-sm text-white/75 leading-relaxed">
-                Outstanding documentation selected by the Convergence Secretariat for exemplary
-                regional leadership, documentation clarity, and learner participation.
+                {siteContent.topDescription}
               </p>
             </div>
 
@@ -440,10 +443,10 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
                   <div className="bg-[#16A34A]" />
                 </div>
                 <p className="text-xs font-semibold tracking-widest uppercase text-[#2563EB]">
-                  Centralized Media Archive
+                  {siteContent.galleryEyebrow}
                 </p>
                 <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#18181B]">
-                  Featured Uploads &amp; Public Gallery
+                  {siteContent.galleryTitle}
                 </h2>
               </div>
 
@@ -684,14 +687,13 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
               <div>
                 <div className="h-1 w-16 rounded-full bg-[#16A34A] mb-3" />
                 <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D]">
-                  Official Policy Archive · Ratified
+                  {siteContent.adoptedEyebrow}
                 </p>
                 <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#18181B]">
-                  Adopted Resolutions
+                  {siteContent.adoptedTitle}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm text-[#57534E]">
-                  Ratified resolutions formally adopted by the Clustered Regional Learners
-                  Convergence – Cluster 4 (Mindanao Cluster).
+                  {siteContent.adoptedDescription}
                 </p>
               </div>
 
@@ -770,14 +772,13 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
               <div>
                 <div className="h-1 w-16 rounded-full bg-[#E11D48] mb-3" />
                 <p className="text-xs font-semibold tracking-widest uppercase text-[#BE123C]">
-                  Active Committee &amp; Plenary Docket
+                  {siteContent.deliberationEyebrow}
                 </p>
                 <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#18181B]">
-                  Resolutions for Deliberation
+                  {siteContent.deliberationTitle}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm text-[#57534E]">
-                  Proposed regional resolutions currently undergoing committee review, stakeholder
-                  consultation, and plenary deliberation.
+                  {siteContent.deliberationDescription}
                 </p>
               </div>
 
@@ -904,10 +905,10 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
                       className="ring-4 ring-white shadow-sm"
                     />
                     <p className="mt-4 font-display text-base font-bold text-[#18181B]">
-                      Cluster 4 – Mindanao Cluster
+                      {siteContent.aboutCardTitle}
                     </p>
                     <p className="mt-1 text-xs text-[#57534E]">
-                      Regional Youth Leadership Assembly
+                      {siteContent.aboutCardSubtitle}
                     </p>
                   </div>
                 )}
@@ -924,52 +925,50 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
                       <div className="bg-[#16A34A]" />
                     </div>
                     <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D]">
-                      About the Convergence
+                      {siteContent.aboutEyebrow}
                     </p>
                   </div>
                 </div>
 
                 <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#18181B] text-balance">
-                  Empowering Learner Governance Across Cluster 4 – Mindanao
+                  {siteContent.aboutTitle}
                 </h2>
-                <div className="mt-5 space-y-4 text-[15px] leading-relaxed text-[#44403C] max-w-2xl">
-                  <p>
-                    The <strong>Clustered Regional Learners Convergence – Cluster 4 (Mindanao Cluster)</strong> brings
-                    together elected learner leaders, division representatives, and youth advocates
-                    from across Mindanao to collaborate on learner rights, campus governance,
-                    civic participation, and sustainable community programs.
-                  </p>
-                  <p>
-                    This digital repository serves as the permanent public record of the
-                    convergence—preserving visual documentation from workshops, cultural exchanges,
-                    and regional presentations alongside both formally adopted resolutions and
-                    drafts under plenary deliberation.
-                  </p>
+                <div className="mt-5 space-y-4 text-[15px] leading-relaxed text-[#44403C] max-w-2xl whitespace-pre-line">
+                  <p>{siteContent.aboutParagraph1}</p>
+                  <p>{siteContent.aboutParagraph2}</p>
                 </div>
 
                 <dl className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-5 pt-2">
                   <div className="border-t-2 border-[#2563EB] pt-3">
-                    <dt className="text-xs font-medium text-[#2563EB]">Cluster Scope</dt>
+                    <dt className="text-xs font-medium text-[#2563EB]">
+                      {siteContent.aboutPillar1Label}
+                    </dt>
                     <dd className="mt-1 text-sm font-semibold text-[#18181B]">
-                      Mindanao Regions
+                      {siteContent.aboutPillar1Value}
                     </dd>
                   </div>
                   <div className="border-t-2 border-[#E11D48] pt-3">
-                    <dt className="text-xs font-medium text-[#BE123C]">Deliberation</dt>
+                    <dt className="text-xs font-medium text-[#BE123C]">
+                      {siteContent.aboutPillar2Label}
+                    </dt>
                     <dd className="mt-1 text-sm font-semibold text-[#18181B]">
-                      Learner Voice
+                      {siteContent.aboutPillar2Value}
                     </dd>
                   </div>
                   <div className="border-t-2 border-[#F59E0B] pt-3">
-                    <dt className="text-xs font-medium text-[#D97706]">Documentation</dt>
+                    <dt className="text-xs font-medium text-[#D97706]">
+                      {siteContent.aboutPillar3Label}
+                    </dt>
                     <dd className="mt-1 text-sm font-semibold text-[#18181B]">
-                      Photos &amp; Videos
+                      {siteContent.aboutPillar3Value}
                     </dd>
                   </div>
                   <div className="border-t-2 border-[#16A34A] pt-3">
-                    <dt className="text-xs font-medium text-[#15803D]">Policy Outputs</dt>
+                    <dt className="text-xs font-medium text-[#15803D]">
+                      {siteContent.aboutPillar4Label}
+                    </dt>
                     <dd className="mt-1 text-sm font-semibold text-[#18181B]">
-                      Adopted Resolutions
+                      {siteContent.aboutPillar4Value}
                     </dd>
                   </div>
                 </dl>
@@ -995,10 +994,10 @@ export function PublicPortal({ onOpenSecretariat }: PublicPortalProps) {
               <ConvergenceLogo size="md" variant="core" />
               <div>
                 <p className="font-display text-base font-bold text-[#18181B]">
-                  Clustered Regional Learners Convergence – Cluster 4 (Mindanao Cluster)
+                  {siteContent.footerTitle}
                 </p>
                 <p className="mt-0.5 text-xs text-[#78716C]">
-                  Official Regional Youth Leadership Documentation &amp; Resolutions Archive
+                  {siteContent.footerSubtitle}
                 </p>
               </div>
             </div>

@@ -13,14 +13,17 @@ import {
   Plus,
   ShieldAlert,
   Trash2,
+  Type,
   UploadCloud,
   X,
 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminApi, publicApi } from '../lib/api.ts';
+import { DEFAULT_SITE_CONTENT, type SiteContent } from '../lib/siteContent.ts';
 import type { AdminOverview, Category, ResolutionItem, UploadItem } from '../types.ts';
 import { SecretariatContentManager } from './SecretariatContentManager.tsx';
 import { SecretariatResolutionsManager } from './SecretariatResolutionsManager.tsx';
+import { SecretariatSiteContentEditor } from './SecretariatSiteContentEditor.tsx';
 import { SecretariatUploadForm } from './SecretariatUploadForm.tsx';
 import { ConvergenceLogo } from './ConvergenceLogo.tsx';
 
@@ -31,6 +34,7 @@ type DashboardTab =
   | 'adopted'
   | 'deliberation'
   | 'categories'
+  | 'site-content'
   | 'security';
 
 interface SecretariatDashboardProps {
@@ -47,6 +51,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   adopted: 'Adopted Resolutions',
   deliberation: 'Resolutions for Deliberation',
   categories: 'Categories',
+  'site-content': 'Main Page Text',
   security: 'Security & Password',
 };
 
@@ -64,6 +69,7 @@ export function SecretariatDashboard({
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [adoptedResolutions, setAdoptedResolutions] = useState<ResolutionItem[]>([]);
   const [deliberationResolutions, setDeliberationResolutions] = useState<ResolutionItem[]>([]);
+  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [loading, setLoading] = useState(true);
 
   // Category Management state
@@ -82,18 +88,20 @@ export function SecretariatDashboard({
 
   const refreshAll = useCallback(async () => {
     try {
-      const [ov, cats, ups, adopted, delib] = await Promise.all([
+      const [ov, cats, ups, adopted, delib, pageText] = await Promise.all([
         adminApi.getOverview(token),
         publicApi.getCategories(),
         adminApi.getUploads(token),
         adminApi.getResolutions(token, 'adopted'),
         adminApi.getResolutions(token, 'deliberation'),
+        publicApi.getSiteContent(),
       ]);
       setOverview(ov);
       setCategories(cats);
       setUploads(ups);
       setAdoptedResolutions(adopted);
       setDeliberationResolutions(delib);
+      setSiteContent(pageText);
     } catch (err) {
       if (err instanceof Error && err.message.toLowerCase().includes('session')) {
         onLogout();
@@ -185,6 +193,7 @@ export function SecretariatDashboard({
     { id: 'adopted', label: 'Adopted Resolutions', icon: FileCheck2 },
     { id: 'deliberation', label: 'Deliberation Docket', icon: FileClock },
     { id: 'categories', label: 'Categories', icon: Plus },
+    { id: 'site-content', label: 'Main Page Text', icon: Type },
     { id: 'security', label: 'Security', icon: KeyRound },
   ];
 
@@ -603,6 +612,14 @@ export function SecretariatDashboard({
                     ))}
                   </div>
                 </div>
+              )}
+
+              {activeTab === 'site-content' && (
+                <SecretariatSiteContentEditor
+                  token={token}
+                  initialContent={siteContent}
+                  onSaved={(updated) => setSiteContent(updated)}
+                />
               )}
 
               {activeTab === 'security' && (

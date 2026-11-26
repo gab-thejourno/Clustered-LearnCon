@@ -5,6 +5,7 @@ import type {
   ResolutionItem,
   UploadItem,
 } from '../types.ts';
+import type { SiteContent } from './siteContent.ts';
 
 async function parseJsonResponse<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
@@ -85,6 +86,12 @@ export const publicApi = {
     const res = await fetch(`/api/resolutions?${qs.toString()}`);
     const data = await parseJsonResponse<{ resolutions: ResolutionItem[] }>(res);
     return data.resolutions;
+  },
+
+  async getSiteContent(): Promise<SiteContent> {
+    const res = await fetch('/api/site-content');
+    const data = await parseJsonResponse<{ content: SiteContent }>(res);
+    return data.content;
   },
 };
 
@@ -340,5 +347,18 @@ export const adminApi = {
       headers: authHeaders(token),
     });
     await parseJsonResponse<{ ok: boolean }>(res);
+  },
+
+  async updateSiteContent(
+    token: string,
+    payload: { content?: Partial<SiteContent>; reset?: boolean }
+  ): Promise<SiteContent> {
+    const res = await fetch('/api/admin/site-content', {
+      method: 'PUT',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    const data = await parseJsonResponse<{ content: SiteContent }>(res);
+    return data.content;
   },
 };
