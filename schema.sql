@@ -1,6 +1,6 @@
--- Migration 001: Initial schema for Clustered Regional Learners Convergence – Cluster 4 (Mindanao Cluster)
-
-PRAGMA foreign_keys = ON;
+-- Schema for Clustered Regional Learners Convergence – Cluster 4 (Mindanao Cluster)
+-- Paste directly into the Cloudflare D1 Console or apply via:
+--   npx wrangler d1 execute <YOUR_D1_DATABASE_NAME> --remote --file=schema.sql
 
 CREATE TABLE IF NOT EXISTS admin_auth (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -66,17 +66,17 @@ CREATE INDEX IF NOT EXISTS idx_uploads_status_date ON uploads(status, upload_dat
 CREATE INDEX IF NOT EXISTS idx_uploads_top ON uploads(status, is_top_upload, upload_date DESC);
 CREATE INDEX IF NOT EXISTS idx_resolutions_type_date ON resolutions(type, resolution_date DESC, created_at DESC);
 
--- Seed initial salted scrypt credential hash (never plaintext)
+-- Initial Secretariat credential (salted PBKDF2-SHA256 hash; overridden when ADMIN_PASSWORD is set)
 INSERT OR IGNORE INTO admin_auth (id, password_hash, token_version, is_initial_password, updated_at)
 VALUES (
   1,
-  '3eb59092acf01912681488a590246653:ecca9f4512c758aadd880026e815b7117a55ce8e1cdb90e6220d36f510cd26811c55c30a0295a2299e0997ca20f2ee9d7631de671b5ff2675441409bb2c7f232',
+  'pbkdf2$100000$625f2f2f69fb0d00558e3b7f83af5425$73b77649e6b8964ce947c9368f713ff78bd36265e5aa98ec25024ce65c8741e1',
   1,
   1,
   datetime('now')
 );
 
--- Seed default Cluster 4 convergence categories
+-- Default Cluster 4 convergence categories
 INSERT OR IGNORE INTO categories (name, slug, sort_order, created_at) VALUES
   ('Opening Program', 'opening-program', 1, datetime('now')),
   ('Leadership and Governance', 'leadership-and-governance', 2, datetime('now')),

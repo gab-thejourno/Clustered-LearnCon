@@ -611,7 +611,7 @@ export function SecretariatDashboard({
                     Change Secretariat Password
                   </h2>
                   <p className="mt-1 text-xs text-[#57534E]">
-                    Passwords are stored using salted scrypt hashing on the server. Updating your
+                    Passwords are stored using salted PBKDF2-SHA256 hashing. Updating your
                     password revokes all prior active sessions.
                   </p>
 
