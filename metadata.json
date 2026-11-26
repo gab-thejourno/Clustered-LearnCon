@@ -2,5 +2,7 @@
   "name": "Clustered Regional Learners Convergence – Cluster 4 (Mindanao Cluster)",
   "description": "Official digital documentation, photo and video archive, and regional resolutions repository for the Clustered Regional Learners Convergence of Cluster 4 (Mindanao Cluster).",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
