@@ -1,5 +1,4 @@
-
-# Clustered Regional Learners Convergence – Cluster 4 (Mindanao Cluster)
+# Clustered Regional Learners Convergence – Cluster 4 (Mindanao Cluster) 
 
 Official digital documentation archive, photo and video gallery, and regional resolutions repository for the **Clustered Regional Learners Convergence of Cluster 4 (Mindanao Cluster)**.
 
