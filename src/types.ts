@@ -4,6 +4,7 @@ export type PublicPage =
   | 'highlights'
   | 'adopted-resolutions'
   | 'deliberation-resolutions'
+  | 'program-kit'
   | 'about';
 
 export interface Category {

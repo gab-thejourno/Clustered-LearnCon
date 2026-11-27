@@ -1,6 +1,7 @@
 import { parseGoogleDriveUrl } from '../../src/lib/gdrive.ts';
 import {
   DEFAULT_SITE_CONTENT,
+  OPTIONAL_SITE_CONTENT_KEYS,
   SITE_CONTENT_KEYS,
   type SiteContent,
 } from '../../src/lib/siteContent.ts';
@@ -75,6 +76,20 @@ function isUploadedFile(entry: unknown): entry is File {
 function isValidPhoto(file: File): boolean {
   const ext = getFileExtension(file.name);
   return PHOTO_MIMES.has(file.type) && PHOTO_EXTS.has(ext);
+}
+
+function parseExternalImageUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 
 function slugifyCategory(name: string): string {
@@ -369,6 +384,40 @@ export async function handleApiRequest(
         storageMode: storage.mode,
         databaseMode: 'd1',
       });
+    }
+
+    if ((method === 'GET' || method === 'HEAD') && path.startsWith('/api/media/')) {
+      const rawKey = path.slice('/api/media/'.length);
+      let decodedKey = rawKey;
+      try {
+        decodedKey = rawKey
+          .split('/')
+          .map((seg) => decodeURIComponent(seg))
+          .join('/');
+      } catch {
+        decodedKey = rawKey;
+      }
+
+      if (!isValidStorageKey(decodedKey)) {
+        return json({ error: 'Invalid media path' }, 400);
+      }
+
+      const download = url.searchParams.get('download') === '1';
+      const fileRes = await readPhotoResponse(
+        env,
+        localStore,
+        decodedKey,
+        request.headers.get('range'),
+        download,
+        'public, max-age=31536000'
+      );
+      if (!fileRes) {
+        return json({ error: 'Media file not found' }, 404);
+      }
+      if (method === 'HEAD') {
+        return new Response(null, { status: fileRes.status, headers: fileRes.headers });
+      }
+      return fileRes;
     }
 
     if (method === 'GET' && path === '/api/storage/file') {
@@ -822,20 +871,34 @@ export async function handleApiRequest(
 
       const mediaEntry = formData.get('media');
       const mediaFile = isUploadedFile(mediaEntry) && mediaEntry.size > 0 ? mediaEntry : null;
+      const imageUrlEntry = formData.get('imageUrl') ?? formData.get('embedImageUrl');
+      const imageUrlRaw = typeof imageUrlEntry === 'string' ? imageUrlEntry.trim() : '';
       const youtubeEntry = formData.get('youtubeUrl');
       const youtubeUrlRaw = typeof youtubeEntry === 'string' ? youtubeEntry.trim() : '';
 
-      if (!mediaFile && !youtubeUrlRaw) {
+      const providedSources = [
+        Boolean(mediaFile),
+        Boolean(imageUrlRaw),
+        Boolean(youtubeUrlRaw),
+      ].filter(Boolean).length;
+
+      if (providedSources === 0) {
         return json(
-          { error: 'Please upload a photograph or provide a YouTube video URL.' },
+          {
+            error:
+              'Please upload a photograph, embed an image URL, or provide a YouTube video URL.',
+          },
           400,
           true
         );
       }
 
-      if (mediaFile && youtubeUrlRaw) {
+      if (providedSources > 1) {
         return json(
-          { error: 'Submit either a photograph file or a YouTube video link, not both.' },
+          {
+            error:
+              'Submit only one media source: a photograph file, an embedded image URL, or a YouTube link.',
+          },
           400,
           true
         );
@@ -843,6 +906,7 @@ export async function handleApiRequest(
 
       let mediaType: 'photo' | 'video' = 'photo';
       let parsedYt: ReturnType<typeof parseYouTubeUrl> = null;
+      let parsedImageUrl: string | null = null;
 
       if (youtubeUrlRaw) {
         parsedYt = parseYouTubeUrl(youtubeUrlRaw);
@@ -857,6 +921,16 @@ export async function handleApiRequest(
           );
         }
         mediaType = 'video';
+      } else if (imageUrlRaw) {
+        parsedImageUrl = parseExternalImageUrl(imageUrlRaw);
+        if (!parsedImageUrl) {
+          return json(
+            { error: 'Invalid image URL. Please provide an https:// or http:// image link.' },
+            400,
+            true
+          );
+        }
+        mediaType = 'photo';
       } else if (mediaFile) {
         if (mediaFile.size > MAX_PHOTO_BYTES) {
           return json({ error: 'Uploaded file exceeds the 25MB size limit.' }, 413, true);
@@ -918,6 +992,11 @@ export async function handleApiRequest(
           mediaMime = 'video/youtube';
           mediaSize = 0;
           originalFilename = parsedYt.watchUrl;
+        } else if (parsedImageUrl) {
+          mediaStoredKey = `embed:${parsedImageUrl}`;
+          mediaMime = 'image/url';
+          mediaSize = 0;
+          originalFilename = parsedImageUrl;
         } else if (mediaFile) {
           const buffer = await mediaFile.arrayBuffer();
           const storedMedia = await uploadPhotoObject(env, localStore, {
@@ -992,7 +1071,11 @@ export async function handleApiRequest(
             ])
             .catch(() => undefined);
         }
-        if (mediaStoredKey && !mediaStoredKey.startsWith('youtube:')) {
+        if (
+          mediaStoredKey &&
+          !mediaStoredKey.startsWith('youtube:') &&
+          !mediaStoredKey.startsWith('embed:')
+        ) {
           await deletePhotoObject(env, localStore, mediaStoredKey);
         }
         return json(
@@ -1027,11 +1110,17 @@ export async function handleApiRequest(
 
       const mediaEntry = formData.get('media');
       const mediaFile = isUploadedFile(mediaEntry) && mediaEntry.size > 0 ? mediaEntry : null;
+      const imageUrlEntry = formData.get('imageUrl') ?? formData.get('embedImageUrl');
+      const imageUrlRaw = typeof imageUrlEntry === 'string' ? imageUrlEntry.trim() : '';
       const youtubeEntry = formData.get('youtubeUrl');
       const youtubeUrlRaw = typeof youtubeEntry === 'string' ? youtubeEntry.trim() : '';
 
-      if (!mediaFile && !youtubeUrlRaw) {
-        return json({ error: 'Provide a replacement photograph or YouTube URL.' }, 400, true);
+      if (!mediaFile && !imageUrlRaw && !youtubeUrlRaw) {
+        return json(
+          { error: 'Provide a replacement photograph, embedded image URL, or YouTube URL.' },
+          400,
+          true
+        );
       }
 
       let newMediaType = existing.media_type;
@@ -1057,6 +1146,20 @@ export async function handleApiRequest(
         newMediaMime = 'video/youtube';
         newMediaSize = 0;
         newOrigName = parsedYt.watchUrl;
+      } else if (imageUrlRaw) {
+        const parsedImg = parseExternalImageUrl(imageUrlRaw);
+        if (!parsedImg) {
+          return json(
+            { error: 'Invalid image URL. Please enter an https:// or http:// link.' },
+            400,
+            true
+          );
+        }
+        newMediaType = 'photo';
+        newMediaKey = `embed:${parsedImg}`;
+        newMediaMime = 'image/url';
+        newMediaSize = 0;
+        newOrigName = parsedImg;
       } else if (mediaFile) {
         if (mediaFile.size > MAX_PHOTO_BYTES) {
           return json({ error: 'Uploaded file exceeds the 25MB size limit.' }, 413, true);
@@ -1100,7 +1203,8 @@ export async function handleApiRequest(
       if (
         existing.media_key &&
         existing.media_key !== newMediaKey &&
-        !existing.media_key.startsWith('youtube:')
+        !existing.media_key.startsWith('youtube:') &&
+        !existing.media_key.startsWith('embed:')
       ) {
         await deletePhotoObject(env, localStore, existing.media_key);
       }
@@ -1548,8 +1652,8 @@ export async function handleApiRequest(
       const stmts = [];
       for (const key of SITE_CONTENT_KEYS) {
         if (typeof incoming[key] === 'string') {
-          const val = incoming[key].trim().slice(0, 2000);
-          if (!val) {
+          const val = incoming[key].trim().slice(0, 5000);
+          if (!val && !OPTIONAL_SITE_CONTENT_KEYS.has(key)) {
             return json({ error: `Field "${key}" cannot be left empty.` }, 400, true);
           }
           stmts.push(

@@ -21,6 +21,21 @@ export interface SiteContent {
   deliberationEyebrow: string;
   deliberationTitle: string;
   deliberationDescription: string;
+  guideEyebrow: string;
+  guideTitle: string;
+  guideDescription: string;
+  guideRemindersTitle: string;
+  guideRemindersBody: string;
+  guideMapsTitle: string;
+  guideMapsBody: string;
+  guideMapsLinkUrl: string;
+  guideMapsImageUrl: string;
+  guideRulesTitle: string;
+  guideRulesBody: string;
+  guideKitTitle: string;
+  guideKitBody: string;
+  guideKitLinkUrl: string;
+  guideKitLinkLabel: string;
   aboutEyebrow: string;
   aboutTitle: string;
   aboutParagraph1: string;
@@ -67,6 +82,26 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   deliberationTitle: 'Resolutions for Deliberation',
   deliberationDescription:
     'Proposed regional resolutions currently undergoing committee review, stakeholder consultation, and plenary deliberation.',
+  guideEyebrow: 'Delegate Guide · Dec 5–8',
+  guideTitle: 'Reminders, Maps, Rules & Program Kit',
+  guideDescription:
+    'Essential participant reminders, venue maps, house rules and regulations, and official program kit materials for Cluster 4 – Mindanao delegates.',
+  guideRemindersTitle: 'Important Reminders',
+  guideRemindersBody:
+    '• Wear your official Convergence ID badge at all times inside the venue and during external activities.\n• Arrive at least 15 minutes before morning plenary sessions and committee workshops.\n• Coordinate with your regional delegation head and Secretariat desk for attendance and documentation updates.\n• Keep hydration bottles, notebooks, and digital devices charged for full-day sessions.',
+  guideMapsTitle: 'Venue & Campus Maps',
+  guideMapsBody:
+    'Use the venue directory and map references below to locate registration desks, plenary halls, breakout rooms, billeting quarters, and medical stations.',
+  guideMapsLinkUrl: '',
+  guideMapsImageUrl: '',
+  guideRulesTitle: 'Rules and Regulations',
+  guideRulesBody:
+    '• Observe parliamentary decorum, mutual respect, and inclusive dialogue throughout all plenary deliberations.\n• Adhere strictly to posted curfew hours, billeting guidelines, and venue safety protocols.\n• Properly credit regional delegations and follow ethical media guidelines when capturing event documentation.\n• Report any safety, health, or logistics concerns immediately to the Convergence Secretariat.',
+  guideKitTitle: 'Official Program Kit',
+  guideKitBody:
+    'Access the complete schedule of activities (Dec 5–8), session guides, committee assignments, and downloadable delegate resources prepared by the Secretariat.',
+  guideKitLinkUrl: '',
+  guideKitLinkLabel: 'Open Program Kit (Google Drive)',
   aboutEyebrow: 'About the Convergence',
   aboutTitle: 'Empowering Learner Governance Across Cluster 4 – Mindanao',
   aboutParagraph1:
@@ -88,3 +123,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 };
 
 export const SITE_CONTENT_KEYS = Object.keys(DEFAULT_SITE_CONTENT) as Array<keyof SiteContent>;
+
+export const OPTIONAL_SITE_CONTENT_KEYS = new Set<keyof SiteContent>([
+  'guideMapsLinkUrl',
+  'guideMapsImageUrl',
+  'guideKitLinkUrl',
+  'guideKitLinkLabel',
+  'heroPrimaryCta',
+  'heroSecondaryCta',
+]);

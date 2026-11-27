@@ -120,7 +120,9 @@ export function MediaLightbox({ item, onClose }: MediaLightboxProps) {
                 <dd className="font-mono text-xs text-[#57534E] text-right pt-0.5">
                   {item.mediaType === 'video'
                     ? 'YouTube Video Embed'
-                    : `Photograph · ${formatBytes(item.mediaSize)}`}
+                    : item.mediaKey.startsWith('embed:')
+                      ? 'Embedded Image'
+                      : `Photograph · ${formatBytes(item.mediaSize)}`}
                 </dd>
               </div>
             </dl>

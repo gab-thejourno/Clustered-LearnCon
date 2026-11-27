@@ -38,9 +38,10 @@ export function getStorageStatus(env: PagesEnv): {
   r2BucketName: string | null;
 } {
   const cfg = getR2Config(env);
+  const usingR2 = Boolean(env.R2_BUCKET || cfg.enabled);
   return {
-    mode: cfg.enabled ? 'r2' : 'local',
-    r2BucketName: cfg.enabled ? cfg.bucketName : null,
+    mode: usingR2 ? 'r2' : 'local',
+    r2BucketName: usingR2 ? cfg.bucketName || 'R2_BUCKET' : null,
   };
 }
 
@@ -51,17 +52,80 @@ export function isValidStorageKey(key: string): boolean {
   return ALLOWED_PREFIXES.some((prefix) => key.startsWith(`${prefix}/`));
 }
 
+export function extractR2KeyFromUrl(rawUrl: string, publicUrl = ''): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    const trimmedPublic = publicUrl.trim().replace(/\/+$/, '');
+    const matchesPublicUrl = Boolean(trimmedPublic && rawUrl.startsWith(trimmedPublic));
+    const isR2Domain = host.endsWith('.r2.dev') || host.endsWith('.r2.cloudflarestorage.com');
+    const pathname = parsed.pathname.replace(/^\/+/, '');
+
+    if (matchesPublicUrl && trimmedPublic) {
+      const prefixPath = new URL(trimmedPublic).pathname.replace(/^\/+|\/+$/g, '');
+      let rel = pathname;
+      if (prefixPath && rel.startsWith(`${prefixPath}/`)) {
+        rel = rel.slice(prefixPath.length + 1);
+      }
+      return rel || null;
+    }
+
+    if (isR2Domain) {
+      // Strip optional bucket prefix for r2.cloudflarestorage.com/<bucket>/photos/...
+      const photosIdx = pathname.indexOf('photos/');
+      if (photosIdx >= 0) {
+        return pathname.slice(photosIdx);
+      }
+      return pathname || null;
+    }
+
+    if (pathname.startsWith('photos/')) {
+      return pathname;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function buildMediaAccessUrl(env: PagesEnv, key: string, download = false): string {
   if (!key) return '';
-  const cfg = getR2Config(env);
-  if (cfg.enabled && cfg.publicUrl && !download) {
-    return `${cfg.publicUrl}/${key}`;
+
+  // Explicitly embedded external image URL
+  if (key.startsWith('embed:')) {
+    return key.slice('embed:'.length);
   }
-  const params = new URLSearchParams({ key });
-  if (download) {
-    params.set('download', '1');
+
+  // Legacy URL stored directly in D1: rewrite R2 / r2.dev URLs to /api/media/...
+  if (key.startsWith('https://') || key.startsWith('http://')) {
+    const cfg = getR2Config(env);
+    const extracted = extractR2KeyFromUrl(key, cfg.publicUrl);
+    if (extracted) {
+      const encoded = extracted
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      return download ? `/api/media/${encoded}?download=1` : `/api/media/${encoded}`;
+    }
+    return key;
   }
-  return `/api/storage/file?${params.toString()}`;
+
+  const encodedKey = key
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  return download ? `/api/media/${encodedKey}?download=1` : `/api/media/${encodedKey}`;
+}
+
+export function inferMimeFromKey(key: string): string {
+  const clean = key.split('?')[0].toLowerCase();
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.svg')) return 'image/svg+xml';
+  if (clean.endsWith('.pdf')) return 'application/pdf';
+  return 'application/octet-stream';
 }
 
 function sanitizeFilename(filename: string): string {
@@ -202,6 +266,13 @@ export async function uploadPhotoObject(
   const safeName = sanitizeFilename(params.originalFilename);
   const key = `photos/${crypto.randomUUID()}-${safeName}`;
 
+  if (env.R2_BUCKET) {
+    await env.R2_BUCKET.put(key, params.buffer, {
+      httpMetadata: { contentType: params.mimeType },
+    });
+    return { key, url: buildMediaAccessUrl(env, key) };
+  }
+
   const cfg = getR2Config(env);
   if (cfg.enabled) {
     const res = await signedR2Fetch(cfg, 'PUT', key, {
@@ -210,7 +281,9 @@ export async function uploadPhotoObject(
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
-      throw new Error(`Cloudflare R2 upload failed (${res.status})${detail ? `: ${detail.slice(0, 140)}` : ''}`);
+      throw new Error(
+        `Cloudflare R2 upload failed (${res.status})${detail ? `: ${detail.slice(0, 140)}` : ''}`
+      );
     }
     return { key, url: buildMediaAccessUrl(env, key) };
   }
@@ -221,7 +294,7 @@ export async function uploadPhotoObject(
   }
 
   throw new Error(
-    'Cloudflare R2 credentials (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME) are not configured.'
+    'Cloudflare R2 is not configured. Bind R2_BUCKET or set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME.'
   );
 }
 
@@ -232,12 +305,20 @@ export async function deletePhotoObject(
 ): Promise<void> {
   if (!key || !isValidStorageKey(key)) return;
 
+  if (env.R2_BUCKET) {
+    try {
+      await env.R2_BUCKET.delete(key);
+    } catch {
+      // Best-effort R2 binding cleanup
+    }
+  }
+
   const cfg = getR2Config(env);
   if (cfg.enabled) {
     try {
       await signedR2Fetch(cfg, 'DELETE', key);
     } catch {
-      // Best-effort R2 cleanup
+      // Best-effort R2 S3 cleanup
     }
     return;
   }
@@ -252,10 +333,42 @@ export async function readPhotoResponse(
   localStore: LocalObjectStore | undefined,
   key: string,
   rangeHeader: string | null,
-  download: boolean
+  download: boolean,
+  cacheControl = 'public, max-age=31536000'
 ): Promise<Response | null> {
   if (!isValidStorageKey(key)) {
     return null;
+  }
+
+  const rawName = key.split('/').pop() || 'photo';
+  const filename = rawName.replace(/^[0-9a-f-]+-/i, '').replace(/"/g, '') || 'photo';
+  const fallbackMime = inferMimeFromKey(key);
+
+  if (env.R2_BUCKET) {
+    const object = await env.R2_BUCKET.get(key);
+    if (object) {
+      const headers = new Headers();
+      if (object.writeHttpMetadata) {
+        object.writeHttpMetadata(headers);
+      }
+      if (!headers.get('Content-Type')) {
+        headers.set('Content-Type', object.httpMetadata?.contentType || fallbackMime);
+      }
+      headers.set('Cache-Control', cacheControl);
+      headers.set('Accept-Ranges', 'bytes');
+      headers.set(
+        'Content-Disposition',
+        `${download ? 'attachment' : 'inline'}; filename="${filename}"`
+      );
+      headers.set('X-Content-Type-Options', 'nosniff');
+      if (typeof object.size === 'number') {
+        headers.set('Content-Length', String(object.size));
+      }
+      return new Response(object.body, {
+        status: 200,
+        headers,
+      });
+    }
   }
 
   const cfg = getR2Config(env);
@@ -268,13 +381,18 @@ export async function readPhotoResponse(
       return null;
     }
 
-    const rawName = key.split('/').pop() || 'photo';
-    const filename = rawName.replace(/^[0-9a-f-]+-/i, '').replace(/"/g, '') || 'photo';
+    const upstreamType = upstream.headers.get('content-type');
+    const contentType =
+      upstreamType && upstreamType !== 'application/octet-stream' ? upstreamType : fallbackMime;
 
     const headers = new Headers();
-    headers.set('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
+    headers.set('Content-Type', contentType);
+    headers.set('Cache-Control', cacheControl);
     headers.set('Accept-Ranges', 'bytes');
-    headers.set('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${filename}"`);
+    headers.set(
+      'Content-Disposition',
+      `${download ? 'attachment' : 'inline'}; filename="${filename}"`
+    );
     headers.set('X-Content-Type-Options', 'nosniff');
 
     const contentLen = upstream.headers.get('content-length');
@@ -291,10 +409,15 @@ export async function readPhotoResponse(
   if (localStore) {
     const res = await localStore.get(key, rangeHeader);
     if (!res) return null;
-    const rawName = key.split('/').pop() || 'photo';
-    const filename = rawName.replace(/^[0-9a-f-]+-/i, '').replace(/"/g, '') || 'photo';
     const headers = new Headers(res.headers);
-    headers.set('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${filename}"`);
+    if (!headers.get('Content-Type')) {
+      headers.set('Content-Type', fallbackMime);
+    }
+    headers.set('Cache-Control', cacheControl);
+    headers.set(
+      'Content-Disposition',
+      `${download ? 'attachment' : 'inline'}; filename="${filename}"`
+    );
     headers.set('X-Content-Type-Options', 'nosniff');
     return new Response(res.body, { status: res.status, headers });
   }

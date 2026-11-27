@@ -51,7 +51,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   adopted: 'Adopted Resolutions',
   deliberation: 'Resolutions for Deliberation',
   categories: 'Categories',
-  'site-content': 'Main Page Text',
+  'site-content': 'Main Page & Program Kit',
   security: 'Security & Password',
 };
 
@@ -193,7 +193,7 @@ export function SecretariatDashboard({
     { id: 'adopted', label: 'Adopted Resolutions', icon: FileCheck2 },
     { id: 'deliberation', label: 'Deliberation Docket', icon: FileClock },
     { id: 'categories', label: 'Categories', icon: Plus },
-    { id: 'site-content', label: 'Main Page Text', icon: Type },
+    { id: 'site-content', label: 'Main Page & Kit', icon: Type },
     { id: 'security', label: 'Security', icon: KeyRound },
   ];
 

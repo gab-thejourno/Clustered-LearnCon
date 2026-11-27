@@ -13,6 +13,7 @@ interface FieldConfig {
   key: keyof SiteContent;
   label: string;
   multiline?: boolean;
+  placeholder?: string;
 }
 
 const SECTION_GROUPS: Array<{
@@ -60,6 +61,45 @@ const SECTION_GROUPS: Array<{
       { key: 'deliberationEyebrow', label: 'Deliberation Eyebrow' },
       { key: 'deliberationTitle', label: 'Deliberation Heading' },
       { key: 'deliberationDescription', label: 'Deliberation Description', multiline: true },
+    ],
+  },
+  {
+    title: 'Reminders, Maps, Rules & Program Kit Page',
+    description:
+      'All content shown on the Reminders & Program Kit page. Paste venue map links/images or Google Drive Program Kit links as needed.',
+    accentColor: '#2563EB',
+    fields: [
+      { key: 'guideEyebrow', label: 'Page Eyebrow Label' },
+      { key: 'guideTitle', label: 'Page Main Heading' },
+      { key: 'guideDescription', label: 'Page Intro Description', multiline: true },
+      { key: 'guideRemindersTitle', label: 'Reminders Section Title' },
+      { key: 'guideRemindersBody', label: 'Reminders Content (line breaks preserved)', multiline: true },
+      { key: 'guideMapsTitle', label: 'Maps Section Title' },
+      { key: 'guideMapsBody', label: 'Maps & Venue Notes', multiline: true },
+      {
+        key: 'guideMapsLinkUrl',
+        label: 'Google Maps Link (Optional)',
+        placeholder: 'https://maps.google.com/...',
+      },
+      {
+        key: 'guideMapsImageUrl',
+        label: 'Embedded Map Image URL (Optional)',
+        placeholder: 'https://... or /api/media/photos/...',
+      },
+      { key: 'guideRulesTitle', label: 'Rules & Regulations Title' },
+      {
+        key: 'guideRulesBody',
+        label: 'Rules & Regulations Content (line breaks preserved)',
+        multiline: true,
+      },
+      { key: 'guideKitTitle', label: 'Program Kit Section Title' },
+      { key: 'guideKitBody', label: 'Program Kit Overview / Schedule Notes', multiline: true },
+      {
+        key: 'guideKitLinkUrl',
+        label: 'Program Kit Link / Google Drive URL (Optional)',
+        placeholder: 'https://drive.google.com/...',
+      },
+      { key: 'guideKitLinkLabel', label: 'Program Kit Button Label' },
     ],
   },
   {
@@ -154,11 +194,11 @@ export function SecretariatSiteContentEditor({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#E2DDD5] bg-white p-5">
         <div>
           <h2 className="font-display text-lg font-bold text-[#18181B]">
-            Main Page Text Editor
+            Main Page &amp; Program Kit Content Editor
           </h2>
           <p className="mt-1 text-xs text-[#57534E]">
-            Customize headlines, descriptions, labels, and footer copy shown on the public home
-            page. Changes take effect immediately after saving.
+            Customize headlines, Reminders, Maps, Rules &amp; Regulations, Program Kit links, and
+            footer copy. Changes take effect immediately after saving.
           </p>
         </div>
 
@@ -247,21 +287,21 @@ export function SecretariatSiteContentEditor({
                     {field.multiline ? (
                       <textarea
                         id={inputId}
-                        rows={3}
-                        maxLength={2000}
+                        rows={4}
+                        maxLength={5000}
                         value={formState[field.key]}
                         onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                        placeholder={DEFAULT_SITE_CONTENT[field.key]}
+                        placeholder={field.placeholder || DEFAULT_SITE_CONTENT[field.key]}
                         className="w-full rounded-lg border border-[#D6D0C4] bg-[#F9F7F3] px-3.5 py-2 text-sm text-[#18181B] focus:border-[#2563EB] focus:bg-white focus:outline-none"
                       />
                     ) : (
                       <input
                         id={inputId}
                         type="text"
-                        maxLength={400}
+                        maxLength={1000}
                         value={formState[field.key]}
                         onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                        placeholder={DEFAULT_SITE_CONTENT[field.key]}
+                        placeholder={field.placeholder || DEFAULT_SITE_CONTENT[field.key]}
                         className="w-full rounded-lg border border-[#D6D0C4] bg-[#F9F7F3] px-3.5 py-2 text-sm text-[#18181B] focus:border-[#2563EB] focus:bg-white focus:outline-none"
                       />
                     )}

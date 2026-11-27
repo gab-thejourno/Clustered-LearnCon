@@ -18,14 +18,28 @@ interface SecretariatUploadFormProps {
   onUploaded: (item: UploadItem) => void;
 }
 
+function isValidHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function SecretariatUploadForm({
   token,
   categories,
   onUploaded,
 }: SecretariatUploadFormProps) {
-  const [mediaMode, setMediaMode] = useState<'photo' | 'video'>('photo');
+  const [mediaMode, setMediaMode] = useState<'photo' | 'embed' | 'video'>('photo');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string>('');
+  const [embedImageUrl, setEmbedImageUrl] = useState('');
+  const [embedPreviewFailed, setEmbedPreviewFailed] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState('');
 
   const [caption, setCaption] = useState('');
@@ -46,6 +60,7 @@ export function SecretariatUploadForm({
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
 
   const parsedYouTube = useMemo(() => parseYouTubeUrl(youtubeUrl), [youtubeUrl]);
+  const parsedEmbedImage = useMemo(() => isValidHttpUrl(embedImageUrl), [embedImageUrl]);
 
   useEffect(() => {
     if (!mediaFile) {
@@ -74,6 +89,8 @@ export function SecretariatUploadForm({
 
   const resetForm = () => {
     setMediaFile(null);
+    setEmbedImageUrl('');
+    setEmbedPreviewFailed(false);
     setYoutubeUrl('');
     setCaption('');
     setDescription('');
@@ -96,6 +113,10 @@ export function SecretariatUploadForm({
       setError('Please select a photograph file to upload.');
       return;
     }
+    if (mediaMode === 'embed' && !parsedEmbedImage) {
+      setError('Please enter a valid https:// or http:// image URL to embed.');
+      return;
+    }
     if (mediaMode === 'video' && !parsedYouTube) {
       setError('Please enter a valid YouTube video URL (youtube.com or youtu.be).');
       return;
@@ -112,6 +133,8 @@ export function SecretariatUploadForm({
     const fd = new FormData();
     if (mediaMode === 'photo' && mediaFile) {
       fd.append('media', mediaFile);
+    } else if (mediaMode === 'embed' && parsedEmbedImage) {
+      fd.append('imageUrl', parsedEmbedImage);
     } else if (mediaMode === 'video' && parsedYouTube) {
       fd.append('youtubeUrl', parsedYouTube.watchUrl);
     }
@@ -122,7 +145,7 @@ export function SecretariatUploadForm({
     fd.append('uploadDate', uploadDate);
     fd.append('categoryIds', JSON.stringify(selectedCategoryIds));
     fd.append('isTopUpload', String(isTopUpload));
-    if (mediaMode === 'photo' && homepageSlot) {
+    if ((mediaMode === 'photo' || mediaMode === 'embed') && homepageSlot) {
       fd.append('homepageSlot', homepageSlot);
     }
     fd.append('status', status);
@@ -144,6 +167,8 @@ export function SecretariatUploadForm({
       setUploading(false);
     }
   };
+
+  const isPhotoLike = mediaMode === 'photo' || mediaMode === 'embed';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -169,23 +194,38 @@ export function SecretariatUploadForm({
           <div className="rounded-xl border border-[#E4E0D8] bg-white p-5 space-y-4">
             <div>
               <span className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] mb-2.5">
-                Media Type
+                Media Source
               </span>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#EFECE6] p-1">
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#EFECE6] p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setMediaMode('photo');
                     setError('');
                   }}
-                  className={`inline-flex items-center justify-center gap-2 rounded-md py-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-md py-2 px-1 text-xs font-medium transition-colors ${
                     mediaMode === 'photo'
                       ? 'bg-white text-[#18181B] shadow-xs'
                       : 'text-[#57534E] hover:text-[#18181B]'
                   }`}
                 >
-                  <ImageIcon className="h-3.5 w-3.5" />
-                  <span>Photograph File</span>
+                  <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Upload Photo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMediaMode('embed');
+                    setError('');
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-md py-2 px-1 text-xs font-medium transition-colors ${
+                    mediaMode === 'embed'
+                      ? 'bg-white text-[#18181B] shadow-xs'
+                      : 'text-[#57534E] hover:text-[#18181B]'
+                  }`}
+                >
+                  <Link2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Embed Image</span>
                 </button>
                 <button
                   type="button"
@@ -194,27 +234,27 @@ export function SecretariatUploadForm({
                     setHomepageSlot('');
                     setError('');
                   }}
-                  className={`inline-flex items-center justify-center gap-2 rounded-md py-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-md py-2 px-1 text-xs font-medium transition-colors ${
                     mediaMode === 'video'
                       ? 'bg-white text-[#18181B] shadow-xs'
                       : 'text-[#57534E] hover:text-[#18181B]'
                   }`}
                 >
-                  <Film className="h-3.5 w-3.5" />
-                  <span>YouTube Video</span>
+                  <Film className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">YouTube</span>
                 </button>
               </div>
             </div>
 
-            {mediaMode === 'photo' ? (
-              !mediaFile ? (
+            {mediaMode === 'photo' &&
+              (!mediaFile ? (
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#C8C1B4] bg-[#F9F8F5] px-6 py-12 text-center hover:border-[#1D4ED8] transition-colors">
                   <UploadCloud className="h-9 w-9 text-[#1D4ED8]" />
                   <span className="mt-3 text-sm font-medium text-[#18181B]">
                     Choose photograph to upload
                   </span>
                   <span className="mt-1 text-xs text-[#78716C]">
-                    JPG, PNG, WebP, GIF (stored in R2 /photos/)
+                    JPG, PNG, WebP, GIF (served via /api/media/)
                   </span>
                   <input
                     ref={mediaInputRef}
@@ -253,8 +293,65 @@ export function SecretariatUploadForm({
                     <span className="font-mono shrink-0 ml-2">{formatBytes(mediaFile.size)}</span>
                   </div>
                 </div>
-              )
-            ) : (
+              ))}
+
+            {mediaMode === 'embed' && (
+              <div className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="embed-image-url-input"
+                    className="block text-xs font-medium text-[#44403C] mb-1.5"
+                  >
+                    Direct Image Link (URL) *
+                  </label>
+                  <div className="relative">
+                    <Link2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#78716C]" />
+                    <input
+                      id="embed-image-url-input"
+                      type="url"
+                      value={embedImageUrl}
+                      onChange={(e) => {
+                        setEmbedImageUrl(e.target.value);
+                        setEmbedPreviewFailed(false);
+                        setError('');
+                        setSuccessMsg('');
+                      }}
+                      placeholder="https://example.com/photo.jpg"
+                      className="w-full rounded-lg border border-[#D6D0C4] bg-[#F9F8F5] py-2.5 pl-9 pr-3 text-sm text-[#18181B] placeholder:text-[#78716C] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#78716C]">
+                    Paste any direct image link (https://...) to display it without uploading a file.
+                  </p>
+                </div>
+
+                {embedImageUrl.trim() && !parsedEmbedImage && (
+                  <p className="text-xs font-medium text-red-700">
+                    Enter a valid https:// or http:// image URL.
+                  </p>
+                )}
+
+                {parsedEmbedImage && (
+                  <div className="overflow-hidden rounded-lg border border-[#E4E0D8] bg-[#121214]">
+                    {embedPreviewFailed ? (
+                      <div className="p-6 text-center text-xs text-white/75">
+                        Preview could not load from this URL. Make sure it is a public direct image link.
+                      </div>
+                    ) : (
+                      <img
+                        src={parsedEmbedImage}
+                        alt="Embedded image preview"
+                        referrerPolicy="no-referrer"
+                        onError={() => setEmbedPreviewFailed(true)}
+                        className="max-h-64 w-full object-contain"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {mediaMode === 'video' && (
               <div className="space-y-3">
                 <div>
                   <label
@@ -458,7 +555,7 @@ export function SecretariatUploadForm({
             </div>
           </div>
 
-          {mediaMode === 'photo' && (
+          {isPhotoLike && (
             <div className="rounded-lg border border-[#E4E0D8] bg-[#F9F8F5] p-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#44403C]">

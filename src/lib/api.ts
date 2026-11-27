@@ -34,6 +34,60 @@ export function formatBytes(bytes: number): string {
   return `${value >= 10 || idx === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`;
 }
 
+export function normalizeMediaUrl(url: string, mediaKey = ''): string {
+  if (!url && !mediaKey) return '';
+  if (mediaKey.startsWith('embed:')) {
+    return mediaKey.slice('embed:'.length);
+  }
+  if (mediaKey.startsWith('photos/')) {
+    const encoded = mediaKey
+      .split('/')
+      .map((seg) => encodeURIComponent(seg))
+      .join('/');
+    return `/api/media/${encoded}`;
+  }
+  if (url.startsWith('/api/storage/file?')) {
+    try {
+      const parsed = new URL(url, 'https://placeholder.local');
+      const key = parsed.searchParams.get('key');
+      if (key && key.startsWith('photos/')) {
+        return `/api/media/${key.split('/').map(encodeURIComponent).join('/')}`;
+      }
+    } catch {
+      return url;
+    }
+  }
+  if (url.startsWith('https://') || url.startsWith('http://')) {
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname.toLowerCase();
+      const pathname = parsed.pathname.replace(/^\/+/, '');
+      if (
+        host.endsWith('.r2.dev') ||
+        host.endsWith('.r2.cloudflarestorage.com') ||
+        pathname.startsWith('photos/')
+      ) {
+        const photosIdx = pathname.indexOf('photos/');
+        const key = photosIdx >= 0 ? pathname.slice(photosIdx) : pathname;
+        if (key) {
+          return `/api/media/${key.split('/').map(encodeURIComponent).join('/')}`;
+        }
+      }
+    } catch {
+      return url;
+    }
+  }
+  return url;
+}
+
+function normalizeUploadItem(item: UploadItem): UploadItem {
+  if (item.mediaType !== 'photo') return item;
+  return {
+    ...item,
+    mediaUrl: normalizeMediaUrl(item.mediaUrl, item.mediaKey),
+  };
+}
+
 export const publicApi = {
   async getCategories(): Promise<Category[]> {
     const res = await fetch('/api/categories');
@@ -49,12 +103,16 @@ export const publicApi = {
   async getTopUploads(): Promise<UploadItem[]> {
     const res = await fetch('/api/uploads/top');
     const data = await parseJsonResponse<{ uploads: UploadItem[] }>(res);
-    return data.uploads;
+    return data.uploads.map(normalizeUploadItem);
   },
 
   async getHomepageFeatured(): Promise<{ hero: UploadItem | null; about: UploadItem | null }> {
     const res = await fetch('/api/uploads/homepage');
-    return parseJsonResponse<{ hero: UploadItem | null; about: UploadItem | null }>(res);
+    const data = await parseJsonResponse<{ hero: UploadItem | null; about: UploadItem | null }>(res);
+    return {
+      hero: data.hero ? normalizeUploadItem(data.hero) : null,
+      about: data.about ? normalizeUploadItem(data.about) : null,
+    };
   },
 
   async getUploads(params: {
@@ -73,7 +131,13 @@ export const publicApi = {
     if (params.limit) qs.set('limit', String(params.limit));
     if (params.offset !== undefined) qs.set('offset', String(params.offset));
     const res = await fetch(`/api/uploads?${qs.toString()}`);
-    return parseJsonResponse<{ uploads: UploadItem[]; total: number; hasMore: boolean }>(res);
+    const data = await parseJsonResponse<{ uploads: UploadItem[]; total: number; hasMore: boolean }>(
+      res
+    );
+    return {
+      ...data,
+      uploads: data.uploads.map(normalizeUploadItem),
+    };
   },
 
   async getResolutions(params?: {
@@ -195,7 +259,7 @@ export const adminApi = {
       headers: authHeaders(token),
     });
     const data = await parseJsonResponse<{ uploads: UploadItem[] }>(res);
-    return data.uploads;
+    return data.uploads.map(normalizeUploadItem);
   },
 
   async createUpload(
@@ -210,7 +274,7 @@ export const adminApi = {
       formData,
       onProgress
     );
-    return data.upload;
+    return normalizeUploadItem(data.upload);
   },
 
   async updateUpload(
@@ -234,7 +298,7 @@ export const adminApi = {
       body: JSON.stringify(payload),
     });
     const data = await parseJsonResponse<{ upload: UploadItem }>(res);
-    return data.upload;
+    return normalizeUploadItem(data.upload);
   },
 
   async replaceUploadFile(
@@ -250,7 +314,7 @@ export const adminApi = {
       formData,
       onProgress
     );
-    return data.upload;
+    return normalizeUploadItem(data.upload);
   },
 
   async deleteUpload(token: string, id: number): Promise<void> {

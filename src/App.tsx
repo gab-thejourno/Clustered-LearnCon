@@ -22,6 +22,14 @@ function parseLocation(): { route: 'public' | 'secretariat'; page: PublicPage } 
   if (path === '/deliberation-resolutions') {
     return { route: 'public', page: 'deliberation-resolutions' };
   }
+  if (
+    path === '/program-kit' ||
+    path === '/reminders' ||
+    path === '/maps' ||
+    path === '/rules'
+  ) {
+    return { route: 'public', page: 'program-kit' };
+  }
   if (path === '/about') {
     return { route: 'public', page: 'about' };
   }
@@ -40,6 +48,8 @@ function getPathForPublicPage(page: PublicPage): string {
       return '/adopted-resolutions';
     case 'deliberation-resolutions':
       return '/deliberation-resolutions';
+    case 'program-kit':
+      return '/program-kit';
     case 'about':
       return '/about';
   }

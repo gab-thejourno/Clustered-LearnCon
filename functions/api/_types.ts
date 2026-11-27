@@ -25,8 +25,34 @@ export interface D1Database {
   exec?(query: string): Promise<unknown>;
 }
 
+export interface R2ObjectBody {
+  body: ReadableStream;
+  size: number;
+  etag?: string;
+  httpMetadata?: {
+    contentType?: string;
+  };
+  writeHttpMetadata?(headers: Headers): void;
+}
+
+export interface R2Bucket {
+  put(
+    key: string,
+    value: ArrayBuffer | ReadableStream | string,
+    options?: { httpMetadata?: { contentType?: string } }
+  ): Promise<unknown>;
+  get(
+    key: string,
+    options?: {
+      range?: Headers | { offset?: number; length?: number; suffix?: number };
+    }
+  ): Promise<R2ObjectBody | null>;
+  delete(key: string): Promise<void>;
+}
+
 export interface PagesEnv {
   DB: D1Database;
+  R2_BUCKET?: R2Bucket;
   ADMIN_PASSWORD?: string;
   ADMIN_PASSCODE?: string;
   SESSION_SECRET?: string;

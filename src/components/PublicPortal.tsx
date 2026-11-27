@@ -1,16 +1,20 @@
 import {
   ArrowDownUp,
   ArrowRight,
+  Bell,
+  BookOpen,
   Calendar,
   ExternalLink,
   Film,
   Image as ImageIcon,
+  MapPin,
   Maximize2,
   Play,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatDate, publicApi } from '../lib/api.ts';
+import { formatDate, normalizeMediaUrl, publicApi } from '../lib/api.ts';
 import { DEFAULT_SITE_CONTENT, type SiteContent } from '../lib/siteContent.ts';
 import type {
   Category,
@@ -391,9 +395,6 @@ export function PublicPortal({
       <PublicHeader
         headerTitle={siteContent.headerTitle}
         activePage={activePage}
-        categories={categories}
-        selectedCategorySlug={selectedCategorySlug}
-        onSelectCategory={setSelectedCategorySlug}
         onNavigatePage={onNavigatePage}
       />
 
@@ -785,7 +786,7 @@ export function PublicPortal({
             {/* COMPACT PORTAL DIRECTORY (Links to Separate Pages) */}
             <section className="bg-white border-b border-[#E4E0D8]">
               <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                   <button
                     type="button"
                     onClick={() => onNavigatePage('featured-uploads')}
@@ -831,6 +832,22 @@ export function PublicPortal({
                     </h3>
                     <p className="mt-1.5 text-xs text-[#57534E] leading-relaxed">
                       Review {stats.deliberationResolutions} draft resolutions under deliberation.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('program-kit')}
+                    className="group rounded-xl border border-[#E4E0D8] border-t-[3px] border-t-[#2563EB] bg-[#F9F8F5] p-5 text-left hover:bg-white transition-colors"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                      Delegate Guide
+                    </p>
+                    <h3 className="mt-1.5 font-display text-lg font-bold text-[#18181B] group-hover:text-[#2563EB] transition-colors">
+                      Program Kit &amp; Rules
+                    </h3>
+                    <p className="mt-1.5 text-xs text-[#57534E] leading-relaxed">
+                      Reminders, venue maps, house rules, and official program kit materials.
                     </p>
                   </button>
 
@@ -1403,6 +1420,205 @@ export function PublicPortal({
         )}
 
         {/* ================================================================ */}
+        {/* REMINDERS, MAPS, RULES & PROGRAM KIT PAGE                        */}
+        {/* ================================================================ */}
+        {activePage === 'program-kit' && (
+          <section className="border-b border-[#E4E0D8] bg-[#F9F8F5]">
+            <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+              <div className="border-b border-[#E4E0D8] pb-8">
+                <div className="grid grid-cols-4 w-24 h-1 rounded-full overflow-hidden mb-3">
+                  <div className="bg-[#2563EB]" />
+                  <div className="bg-[#16A34A]" />
+                  <div className="bg-[#E11D48]" />
+                  <div className="bg-[#F59E0B]" />
+                </div>
+                <p className="text-xs font-semibold tracking-widest uppercase text-[#2563EB]">
+                  {siteContent.guideEyebrow}
+                </p>
+                <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#18181B]">
+                  {siteContent.guideTitle}
+                </h1>
+                <p className="mt-2 max-w-3xl text-sm text-[#57534E] leading-relaxed">
+                  {siteContent.guideDescription}
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-center gap-2">
+                  <a
+                    href="#guide-reminders"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB]/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-[#EFF6FF] transition-colors"
+                  >
+                    <Bell className="h-3.5 w-3.5" />
+                    <span>Reminders</span>
+                  </a>
+                  <a
+                    href="#guide-maps"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#16A34A]/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#15803D] hover:bg-[#F0FDF4] transition-colors"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>Maps</span>
+                  </a>
+                  <a
+                    href="#guide-rules"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E11D48]/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#BE123C] hover:bg-[#FFF1F2] transition-colors"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Rules &amp; Regulations</span>
+                  </a>
+                  <a
+                    href="#guide-kit"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#F59E0B]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#B45309] hover:bg-[#FFFBEB] transition-colors"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>Program Kit</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {/* 1. REMINDERS */}
+                <article
+                  id="guide-reminders"
+                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#2563EB] bg-white p-6 sm:p-8 shadow-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB]/10 text-[#2563EB] shrink-0">
+                      <Bell className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
+                        Section 01 · Reminders
+                      </p>
+                      <h2 className="font-display text-2xl font-bold text-[#18181B]">
+                        {siteContent.guideRemindersTitle}
+                      </h2>
+                    </div>
+                  </div>
+                  <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
+                    {siteContent.guideRemindersBody}
+                  </div>
+                </article>
+
+                {/* 2. RULES & REGULATIONS */}
+                <article
+                  id="guide-rules"
+                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#E11D48] bg-white p-6 sm:p-8 shadow-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E11D48]/10 text-[#BE123C] shrink-0">
+                      <ShieldCheck className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#BE123C]">
+                        Section 02 · Conduct &amp; Decorum
+                      </p>
+                      <h2 className="font-display text-2xl font-bold text-[#18181B]">
+                        {siteContent.guideRulesTitle}
+                      </h2>
+                    </div>
+                  </div>
+                  <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
+                    {siteContent.guideRulesBody}
+                  </div>
+                </article>
+
+                {/* 3. MAPS */}
+                <article
+                  id="guide-maps"
+                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#16A34A] bg-white p-6 sm:p-8 shadow-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16A34A]/10 text-[#15803D] shrink-0">
+                      <MapPin className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+                        Section 03 · Navigation &amp; Venue
+                      </p>
+                      <h2 className="font-display text-2xl font-bold text-[#18181B]">
+                        {siteContent.guideMapsTitle}
+                      </h2>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
+                    {siteContent.guideMapsBody}
+                  </div>
+
+                  {siteContent.guideMapsImageUrl.trim() && (
+                    <div className="mt-5 overflow-hidden rounded-xl border border-[#E4E0D8] bg-[#F9F8F5]">
+                      <img
+                        src={normalizeMediaUrl(siteContent.guideMapsImageUrl.trim())}
+                        alt={siteContent.guideMapsTitle}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-auto object-contain max-h-96"
+                      />
+                    </div>
+                  )}
+
+                  {siteContent.guideMapsLinkUrl.trim() && (
+                    <div className="mt-5">
+                      <a
+                        href={siteContent.guideMapsLinkUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#15803D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#166534] transition-colors"
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                        <span>Open Venue Map</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  )}
+                </article>
+
+                {/* 4. PROGRAM KIT */}
+                <article
+                  id="guide-kit"
+                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#F59E0B] bg-white p-6 sm:p-8 shadow-xs flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F59E0B]/15 text-[#B45309] shrink-0">
+                        <BookOpen className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D97706]">
+                          Section 04 · Schedule &amp; Kit
+                        </p>
+                        <h2 className="font-display text-2xl font-bold text-[#18181B]">
+                          {siteContent.guideKitTitle}
+                        </h2>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
+                      {siteContent.guideKitBody}
+                    </div>
+                  </div>
+
+                  {siteContent.guideKitLinkUrl.trim() && (
+                    <div className="mt-6 pt-5 border-t border-[#F0ECE4]">
+                      <a
+                        href={siteContent.guideKitLinkUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#D97706] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B45309] transition-colors"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>
+                          {siteContent.guideKitLinkLabel.trim() || 'Open Program Kit'}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  )}
+                </article>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ================================================================ */}
         {/* ABOUT CONVERGENCE PAGE                                           */}
         {/* ================================================================ */}
         {activePage === 'about' && (
@@ -1558,13 +1774,6 @@ export function PublicPortal({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigatePage('highlights')}
-                className="hover:text-[#1D4ED8] transition-colors"
-              >
-                Highlights Today
-              </button>
-              <button
-                type="button"
                 onClick={() => onNavigatePage('featured-uploads')}
                 className="hover:text-[#1D4ED8] transition-colors"
               >
@@ -1583,6 +1792,13 @@ export function PublicPortal({
                 className="hover:text-[#1D4ED8] transition-colors"
               >
                 Deliberation
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigatePage('program-kit')}
+                className="hover:text-[#1D4ED8] transition-colors"
+              >
+                Reminders &amp; Program Kit
               </button>
               <button
                 type="button"

@@ -40,9 +40,10 @@ export function SecretariatContentManager({
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // Replace file / YouTube link modal
-  const [replaceMediaMode, setReplaceMediaMode] = useState<'photo' | 'video'>('photo');
+  // Replace file / Embed image / YouTube link modal
+  const [replaceMediaMode, setReplaceMediaMode] = useState<'photo' | 'embed' | 'video'>('photo');
   const [newMediaFile, setNewMediaFile] = useState<File | null>(null);
+  const [newImageUrl, setNewImageUrl] = useState('');
   const [newYoutubeUrl, setNewYoutubeUrl] = useState('');
   const [replaceProgress, setReplaceProgress] = useState(0);
   const [replacingFile, setReplacingFile] = useState(false);
@@ -134,6 +135,8 @@ export function SecretariatContentManager({
     if (!replacingItem) return;
 
     const trimmedYt = newYoutubeUrl.trim();
+    const trimmedImg = newImageUrl.trim();
+
     if (replaceMediaMode === 'video' && trimmedYt) {
       const parsed = parseYouTubeUrl(trimmedYt);
       if (!parsed) {
@@ -142,17 +145,32 @@ export function SecretariatContentManager({
       }
     }
 
+    if (replaceMediaMode === 'embed') {
+      try {
+        const parsedImg = new URL(trimmedImg);
+        if (parsedImg.protocol !== 'https:' && parsedImg.protocol !== 'http:') {
+          throw new Error('bad protocol');
+        }
+      } catch {
+        setReplaceError('Enter a valid https:// or http:// image URL.');
+        return;
+      }
+    }
+
     if (
       (replaceMediaMode === 'photo' && !newMediaFile) ||
+      (replaceMediaMode === 'embed' && !trimmedImg) ||
       (replaceMediaMode === 'video' && !trimmedYt)
     ) {
-      setReplaceError('Provide a replacement photograph or YouTube link.');
+      setReplaceError('Provide a replacement photograph, image URL, or YouTube link.');
       return;
     }
 
     const fd = new FormData();
     if (replaceMediaMode === 'photo' && newMediaFile) {
       fd.append('media', newMediaFile);
+    } else if (replaceMediaMode === 'embed' && trimmedImg) {
+      fd.append('imageUrl', trimmedImg);
     } else if (replaceMediaMode === 'video' && trimmedYt) {
       const parsed = parseYouTubeUrl(trimmedYt);
       if (parsed) fd.append('youtubeUrl', parsed.watchUrl);
@@ -165,6 +183,7 @@ export function SecretariatContentManager({
       await adminApi.replaceUploadFile(token, replacingItem.id, fd, setReplaceProgress);
       setReplacingItem(null);
       setNewMediaFile(null);
+      setNewImageUrl('');
       setNewYoutubeUrl('');
       await onRefresh();
     } catch (err) {
@@ -299,7 +318,9 @@ export function SecretariatContentManager({
                         <p className="text-xs text-[#78716C] font-mono">
                           {item.mediaType === 'video'
                             ? 'YOUTUBE EMBED'
-                            : `PHOTO · ${formatBytes(item.mediaSize)}`}
+                            : item.mediaKey.startsWith('embed:')
+                              ? 'EMBEDDED IMAGE'
+                              : `PHOTO · ${formatBytes(item.mediaSize)}`}
                         </p>
                       </div>
                     </div>
@@ -379,12 +400,23 @@ export function SecretariatContentManager({
                         type="button"
                         onClick={() => {
                           setReplacingItem(item);
-                          setReplaceMediaMode(item.mediaType);
+                          setReplaceMediaMode(
+                            item.mediaType === 'video'
+                              ? 'video'
+                              : item.mediaKey.startsWith('embed:')
+                                ? 'embed'
+                                : 'photo'
+                          );
                           setReplaceError('');
                           setNewMediaFile(null);
+                          setNewImageUrl(
+                            item.mediaKey.startsWith('embed:')
+                              ? item.mediaKey.slice('embed:'.length)
+                              : ''
+                          );
                           setNewYoutubeUrl(item.youtubeWatchUrl || '');
                         }}
-                        title="Replace photograph or YouTube link"
+                        title="Replace photograph, embedded image, or YouTube link"
                         className="rounded-md border border-[#E2DDD5] p-1.5 text-[#44403C] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
@@ -609,7 +641,7 @@ export function SecretariatContentManager({
             )}
 
             <form onSubmit={handleReplaceFiles} className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#EFECE6] p-1">
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#EFECE6] p-1">
                 <button
                   type="button"
                   onClick={() => setReplaceMediaMode('photo')}
@@ -619,7 +651,18 @@ export function SecretariatContentManager({
                       : 'text-[#57534E]'
                   }`}
                 >
-                  Photograph File
+                  Upload Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReplaceMediaMode('embed')}
+                  className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+                    replaceMediaMode === 'embed'
+                      ? 'bg-white text-[#18181B] shadow-xs'
+                      : 'text-[#57534E]'
+                  }`}
+                >
+                  Embed Image
                 </button>
                 <button
                   type="button"
@@ -644,6 +687,19 @@ export function SecretariatContentManager({
                     accept="image/jpeg,image/png,image/webp,image/gif"
                     onChange={(e) => setNewMediaFile(e.target.files?.[0] || null)}
                     className="block w-full text-xs text-[#57534E] file:mr-3 file:rounded-md file:border file:border-[#D6D0C4] file:bg-[#F9F7F3] file:px-3 file:py-1.5 file:text-xs file:font-medium"
+                  />
+                </div>
+              ) : replaceMediaMode === 'embed' ? (
+                <div>
+                  <label className="block text-xs font-medium text-[#44403C] mb-1">
+                    Direct Image Link (URL)
+                  </label>
+                  <input
+                    type="url"
+                    value={newImageUrl}
+                    onChange={(e) => setNewImageUrl(e.target.value)}
+                    placeholder="https://example.com/photo.jpg"
+                    className="w-full rounded-lg border border-[#D6D0C4] bg-[#F9F7F3] px-3 py-2 text-sm text-[#18181B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                   />
                 </div>
               ) : (
