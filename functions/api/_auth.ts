@@ -9,15 +9,51 @@ function toHex(bytes: Uint8Array): string {
     .join('');
 }
 
-let cachedEphemeralSecret: string | null = null;
+const dbSecretCache = new WeakMap<D1Database, string>();
+let appConfigTableEnsured = false;
 
-function getSigningSecret(env: PagesEnv): string {
+async function getSigningSecret(env: PagesEnv): Promise<string> {
   const configured = env.SESSION_SECRET?.trim();
   if (configured) return configured;
-  if (!cachedEphemeralSecret) {
-    cachedEphemeralSecret = toHex(crypto.getRandomValues(new Uint8Array(32)));
+
+  const cached = dbSecretCache.get(env.DB);
+  if (cached) return cached;
+
+  if (!appConfigTableEnsured) {
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS app_config (
+        config_key TEXT PRIMARY KEY,
+        config_value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`
+    ).run();
+    appConfigTableEnsured = true;
   }
-  return cachedEphemeralSecret;
+
+  const existing = await env.DB.prepare(
+    "SELECT config_value FROM app_config WHERE config_key = 'session_secret'"
+  ).first<{ config_value: string }>();
+
+  if (existing?.config_value) {
+    dbSecretCache.set(env.DB, existing.config_value);
+    return existing.config_value;
+  }
+
+  const generated = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO app_config (config_key, config_value, updated_at)
+     VALUES ('session_secret', ?, datetime('now'))`
+  )
+    .bind(generated)
+    .run();
+
+  const confirmed = await env.DB.prepare(
+    "SELECT config_value FROM app_config WHERE config_key = 'session_secret'"
+  ).first<{ config_value: string }>();
+
+  const finalSecret = confirmed?.config_value || generated;
+  dbSecretCache.set(env.DB, finalSecret);
+  return finalSecret;
 }
 
 export function getAdminPasswordEnv(env: PagesEnv): string {
@@ -182,10 +218,11 @@ export async function issueSessionToken(env: PagesEnv, tokenVersion: number): Pr
     role: 'secretariat',
     tv: tokenVersion,
     iat: now,
-    exp: now + 60 * 60 * 12,
+    exp: now + 60 * 60 * 24,
   };
   const encoded = toBase64Url(encoder.encode(JSON.stringify(payload)));
-  const sigBytes = await signHmac(getSigningSecret(env), encoded);
+  const secret = await getSigningSecret(env);
+  const sigBytes = await signHmac(secret, encoded);
   return `${encoded}.${toBase64Url(sigBytes)}`;
 }
 
@@ -200,7 +237,8 @@ export async function verifySessionToken(
 
   const providedSig = fromBase64Url(sig);
   if (!providedSig) return null;
-  const expectedSig = await signHmac(getSigningSecret(env), encoded);
+  const secret = await getSigningSecret(env);
+  const expectedSig = await signHmac(secret, encoded);
   if (!timingSafeEqualBytes(providedSig, expectedSig)) {
     return null;
   }

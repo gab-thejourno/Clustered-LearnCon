@@ -7,6 +7,7 @@ interface SecretariatSiteContentEditorProps {
   token: string;
   initialContent: SiteContent;
   onSaved: (updated: SiteContent) => void;
+  onSessionExpired?: () => void;
 }
 
 interface FieldConfig {
@@ -66,20 +67,33 @@ const SECTION_GROUPS: Array<{
   {
     title: 'Reminders, Maps, Rules & Program Kit Page',
     description:
-      'All content shown on the Reminders & Program Kit page. Paste venue map links/images or Google Drive Program Kit links as needed.',
+      'All content shown on the Reminders & Program Kit page. Paste any Facebook post URL, Google Maps link, Google Drive link, or write [Link Label](https://...) inside text fields to create clickable hyperlinks.',
     accentColor: '#2563EB',
     fields: [
       { key: 'guideEyebrow', label: 'Page Eyebrow Label' },
       { key: 'guideTitle', label: 'Page Main Heading' },
       { key: 'guideDescription', label: 'Page Intro Description', multiline: true },
       { key: 'guideRemindersTitle', label: 'Reminders Section Title' },
-      { key: 'guideRemindersBody', label: 'Reminders Content (line breaks preserved)', multiline: true },
+      {
+        key: 'guideRemindersBody',
+        label: 'Reminders Content (links & [Label](https://...) become clickable)',
+        multiline: true,
+      },
       { key: 'guideMapsTitle', label: 'Maps Section Title' },
-      { key: 'guideMapsBody', label: 'Maps & Venue Notes', multiline: true },
+      {
+        key: 'guideMapsBody',
+        label: 'Maps & Venue Notes (links & [Label](https://...) become clickable)',
+        multiline: true,
+      },
       {
         key: 'guideMapsLinkUrl',
-        label: 'Google Maps Link (Optional)',
-        placeholder: 'https://maps.google.com/...',
+        label: 'Map or Facebook Post Link (Optional)',
+        placeholder: 'https://www.facebook.com/... or https://maps.google.com/...',
+      },
+      {
+        key: 'guideMapsLinkLabel',
+        label: 'Map / Post Button Label (Optional)',
+        placeholder: 'Open Map / Facebook Post',
       },
       {
         key: 'guideMapsImageUrl',
@@ -89,11 +103,15 @@ const SECTION_GROUPS: Array<{
       { key: 'guideRulesTitle', label: 'Rules & Regulations Title' },
       {
         key: 'guideRulesBody',
-        label: 'Rules & Regulations Content (line breaks preserved)',
+        label: 'Rules & Regulations Content (links & [Label](https://...) become clickable)',
         multiline: true,
       },
       { key: 'guideKitTitle', label: 'Program Kit Section Title' },
-      { key: 'guideKitBody', label: 'Program Kit Overview / Schedule Notes', multiline: true },
+      {
+        key: 'guideKitBody',
+        label: 'Program Kit Overview / Schedule Notes (links & [Label](https://...) become clickable)',
+        multiline: true,
+      },
       {
         key: 'guideKitLinkUrl',
         label: 'Program Kit Link / Google Drive URL (Optional)',
@@ -138,6 +156,7 @@ export function SecretariatSiteContentEditor({
   token,
   initialContent,
   onSaved,
+  onSessionExpired,
 }: SecretariatSiteContentEditorProps) {
   const [formState, setFormState] = useState<SiteContent>(initialContent);
   const [saving, setSaving] = useState(false);
@@ -249,9 +268,18 @@ export function SecretariatSiteContentEditor({
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
         >
-          {error}
+          <span>{error}</span>
+          {onSessionExpired && error.toLowerCase().includes('session') && (
+            <button
+              type="button"
+              onClick={onSessionExpired}
+              className="rounded-md bg-red-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-900"
+            >
+              Sign In Again
+            </button>
+          )}
         </div>
       )}
 

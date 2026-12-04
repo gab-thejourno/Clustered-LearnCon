@@ -619,6 +619,7 @@ export function SecretariatDashboard({
                   token={token}
                   initialContent={siteContent}
                   onSaved={(updated) => setSiteContent(updated)}
+                  onSessionExpired={onLogout}
                 />
               )}
 

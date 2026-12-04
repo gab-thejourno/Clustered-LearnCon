@@ -29,6 +29,7 @@ export interface SiteContent {
   guideMapsTitle: string;
   guideMapsBody: string;
   guideMapsLinkUrl: string;
+  guideMapsLinkLabel: string;
   guideMapsImageUrl: string;
   guideRulesTitle: string;
   guideRulesBody: string;
@@ -93,6 +94,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   guideMapsBody:
     'Use the venue directory and map references below to locate registration desks, plenary halls, breakout rooms, billeting quarters, and medical stations.',
   guideMapsLinkUrl: '',
+  guideMapsLinkLabel: 'Open Map / Facebook Post',
   guideMapsImageUrl: '',
   guideRulesTitle: 'Rules and Regulations',
   guideRulesBody:
@@ -125,10 +127,22 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 export const SITE_CONTENT_KEYS = Object.keys(DEFAULT_SITE_CONTENT) as Array<keyof SiteContent>;
 
 export const OPTIONAL_SITE_CONTENT_KEYS = new Set<keyof SiteContent>([
-  'guideMapsLinkUrl',
-  'guideMapsImageUrl',
-  'guideKitLinkUrl',
-  'guideKitLinkLabel',
+  'heroDescription',
   'heroPrimaryCta',
   'heroSecondaryCta',
+  'topDescription',
+  'videoDescription',
+  'adoptedDescription',
+  'deliberationDescription',
+  'guideDescription',
+  'guideRemindersBody',
+  'guideMapsBody',
+  'guideMapsLinkUrl',
+  'guideMapsLinkLabel',
+  'guideMapsImageUrl',
+  'guideRulesBody',
+  'guideKitBody',
+  'guideKitLinkUrl',
+  'guideKitLinkLabel',
+  'aboutParagraph2',
 ]);

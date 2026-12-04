@@ -26,6 +26,7 @@ import type {
 import { ConvergenceLogo } from './ConvergenceLogo.tsx';
 import { MediaLightbox } from './MediaLightbox.tsx';
 import { PublicHeader } from './PublicHeader.tsx';
+import { RichTextLinks, normalizeExternalHref } from './RichTextLinks.tsx';
 
 interface PublicPortalProps {
   activePage: PublicPage;
@@ -1493,9 +1494,10 @@ export function PublicPortal({
                       </h2>
                     </div>
                   </div>
-                  <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
-                    {siteContent.guideRemindersBody}
-                  </div>
+                  <RichTextLinks
+                    text={siteContent.guideRemindersBody}
+                    className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
+                  />
                 </article>
 
                 {/* 2. RULES & REGULATIONS */}
@@ -1516,9 +1518,10 @@ export function PublicPortal({
                       </h2>
                     </div>
                   </div>
-                  <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
-                    {siteContent.guideRulesBody}
-                  </div>
+                  <RichTextLinks
+                    text={siteContent.guideRulesBody}
+                    className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
+                  />
                 </article>
 
                 {/* 3. MAPS */}
@@ -1540,9 +1543,10 @@ export function PublicPortal({
                     </div>
                   </div>
 
-                  <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
-                    {siteContent.guideMapsBody}
-                  </div>
+                  <RichTextLinks
+                    text={siteContent.guideMapsBody}
+                    className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
+                  />
 
                   {siteContent.guideMapsImageUrl.trim() && (
                     <div className="mt-5 overflow-hidden rounded-xl border border-[#E4E0D8] bg-[#F9F8F5]">
@@ -1555,20 +1559,29 @@ export function PublicPortal({
                     </div>
                   )}
 
-                  {siteContent.guideMapsLinkUrl.trim() && (
-                    <div className="mt-5">
-                      <a
-                        href={siteContent.guideMapsLinkUrl.trim()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-lg bg-[#15803D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#166534] transition-colors"
-                      >
-                        <MapPin className="h-3.5 w-3.5" />
-                        <span>Open Venue Map</span>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-                  )}
+                  {(() => {
+                    const mapsHref = normalizeExternalHref(siteContent.guideMapsLinkUrl);
+                    if (!mapsHref) return null;
+                    const isFacebook =
+                      /facebook\.com|fb\.watch|fb\.com/i.test(mapsHref);
+                    const buttonLabel =
+                      siteContent.guideMapsLinkLabel.trim() ||
+                      (isFacebook ? 'Open Facebook Post' : 'Open Venue Map');
+                    return (
+                      <div className="mt-5">
+                        <a
+                          href={mapsHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 rounded-lg bg-[#15803D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#166534] transition-colors"
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                          <span>{buttonLabel}</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    );
+                  })()}
                 </article>
 
                 {/* 4. PROGRAM KIT */}
@@ -1591,27 +1604,32 @@ export function PublicPortal({
                       </div>
                     </div>
 
-                    <div className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line">
-                      {siteContent.guideKitBody}
-                    </div>
+                    <RichTextLinks
+                      text={siteContent.guideKitBody}
+                      className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
+                    />
                   </div>
 
-                  {siteContent.guideKitLinkUrl.trim() && (
-                    <div className="mt-6 pt-5 border-t border-[#F0ECE4]">
-                      <a
-                        href={siteContent.guideKitLinkUrl.trim()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-lg bg-[#D97706] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B45309] transition-colors"
-                      >
-                        <BookOpen className="h-3.5 w-3.5" />
-                        <span>
-                          {siteContent.guideKitLinkLabel.trim() || 'Open Program Kit'}
-                        </span>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-                  )}
+                  {(() => {
+                    const kitHref = normalizeExternalHref(siteContent.guideKitLinkUrl);
+                    if (!kitHref) return null;
+                    return (
+                      <div className="mt-6 pt-5 border-t border-[#F0ECE4]">
+                        <a
+                          href={kitHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 rounded-lg bg-[#D97706] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B45309] transition-colors"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          <span>
+                            {siteContent.guideKitLinkLabel.trim() || 'Open Program Kit'}
+                          </span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    );
+                  })()}
                 </article>
               </div>
             </div>
