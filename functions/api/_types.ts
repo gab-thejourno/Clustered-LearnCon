@@ -108,6 +108,21 @@ export interface RawUploadRow {
   updated_at: string;
 }
 
+export interface RawPendingSubmissionRow {
+  id: number;
+  caption: string;
+  description: string;
+  publisher_name: string;
+  sdo_region: string;
+  media_key: string;
+  media_mime: string;
+  media_size: number;
+  original_filename: string;
+  category_ids: string;
+  upload_date: string;
+  created_at: string;
+}
+
 export interface RawResolutionRow {
   id: number;
   type: 'adopted' | 'deliberation';

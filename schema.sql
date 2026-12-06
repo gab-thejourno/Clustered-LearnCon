@@ -60,6 +60,21 @@ CREATE TABLE IF NOT EXISTS homepage_slots (
   FOREIGN KEY (upload_id) REFERENCES uploads(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS public_submissions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  caption TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  publisher_name TEXT NOT NULL,
+  sdo_region TEXT NOT NULL,
+  media_key TEXT NOT NULL,
+  media_mime TEXT NOT NULL,
+  media_size INTEGER NOT NULL DEFAULT 0,
+  original_filename TEXT NOT NULL,
+  category_ids TEXT NOT NULL DEFAULT '[]',
+  upload_date TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS site_content (
   content_key TEXT PRIMARY KEY,
   content_value TEXT NOT NULL,

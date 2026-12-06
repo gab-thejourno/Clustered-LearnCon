@@ -1,4 +1,4 @@
-import { Menu, X } from 'lucide-react';
+import { Camera, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import type { PublicPage } from '../types.ts';
 import { ConvergenceLogo } from './ConvergenceLogo.tsx';
@@ -43,14 +43,14 @@ export function PublicHeader({
         <div className="bg-[#F59E0B]" />
         <div className="bg-[#16A34A]" />
       </div>
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
             handlePageClick('home');
           }}
-          className="inline-flex items-center gap-2.5 font-display text-base sm:text-lg font-bold tracking-tight text-[#18181B] whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 font-display text-base sm:text-lg font-bold tracking-tight text-[#18181B] whitespace-nowrap shrink-0"
         >
           <ConvergenceLogo size="sm" variant="core" className="ring-2 ring-[#2563EB]/20" />
           <span>{headerTitle}</span>
@@ -59,7 +59,7 @@ export function PublicHeader({
         {/* Desktop & Laptop Navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-4 xl:gap-6 text-xs xl:text-[13px] font-medium text-[#57534E]"
+          className="hidden lg:flex items-center gap-3 xl:gap-5 text-xs xl:text-[13px] font-medium text-[#57534E]"
         >
           <a
             href="/"
@@ -99,7 +99,7 @@ export function PublicHeader({
             }}
             className={navLinkClass('deliberation-resolutions')}
           >
-            Resolutions for Deliberation
+            For Deliberation
           </a>
           <a
             href="/program-kit"
@@ -109,7 +109,7 @@ export function PublicHeader({
             }}
             className={navLinkClass('program-kit')}
           >
-            Reminders &amp; Program Kit
+            Program Kit
           </a>
           <a
             href="/about"
@@ -120,6 +120,21 @@ export function PublicHeader({
             className={navLinkClass('about')}
           >
             About
+          </a>
+          <a
+            href="/submit"
+            onClick={(e) => {
+              e.preventDefault();
+              handlePageClick('submit');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              activePage === 'submit'
+                ? 'bg-[#1D4ED8] text-white'
+                : 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]'
+            }`}
+          >
+            <Camera className="h-3.5 w-3.5 shrink-0" />
+            <span>Submit Photo</span>
           </a>
         </nav>
 
@@ -179,6 +194,14 @@ export function PublicHeader({
               className={mobileLinkClass('about')}
             >
               About
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePageClick('submit')}
+              className="mt-2 inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8]"
+            >
+              <Camera className="h-4 w-4" />
+              <span>Submit Photo</span>
             </button>
           </div>
         </div>

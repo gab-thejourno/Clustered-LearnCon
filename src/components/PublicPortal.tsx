@@ -4,6 +4,7 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  Camera,
   ExternalLink,
   Film,
   Image as ImageIcon,
@@ -26,6 +27,7 @@ import type {
 import { ConvergenceLogo } from './ConvergenceLogo.tsx';
 import { MediaLightbox } from './MediaLightbox.tsx';
 import { PublicHeader } from './PublicHeader.tsx';
+import { PublicSubmitPhoto } from './PublicSubmitPhoto.tsx';
 import { RichTextLinks, normalizeExternalHref } from './RichTextLinks.tsx';
 
 interface PublicPortalProps {
@@ -854,6 +856,22 @@ export function PublicPortal({
 
                   <button
                     type="button"
+                    onClick={() => onNavigatePage('submit')}
+                    className="group rounded-xl border border-[#E4E0D8] border-t-[3px] border-t-[#2563EB] bg-[#F9F8F5] p-5 text-left hover:bg-white transition-colors"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                      Contribute Media
+                    </p>
+                    <h3 className="mt-1.5 font-display text-lg font-bold text-[#18181B] group-hover:text-[#2563EB] transition-colors">
+                      Submit a Photo
+                    </h3>
+                    <p className="mt-1.5 text-xs text-[#57534E] leading-relaxed">
+                      Send delegation photos &amp; captions for Secretariat approval.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => onNavigatePage('about')}
                     className="group rounded-xl border border-[#E4E0D8] border-t-[3px] border-t-[#F59E0B] bg-[#F9F8F5] p-5 text-left hover:bg-white transition-colors"
                   >
@@ -1006,6 +1024,16 @@ export function PublicPortal({
                   <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#18181B]">
                     {siteContent.galleryTitle}
                   </h1>
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage('submit')}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition-colors"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>Submit a Photo for Review</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Search, Media Type & Sort Controls */}
@@ -1479,85 +1507,137 @@ export function PublicPortal({
                 {/* 1. REMINDERS */}
                 <article
                   id="guide-reminders"
-                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#2563EB] bg-white p-6 sm:p-8 shadow-xs"
+                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#2563EB] bg-white p-6 sm:p-8 shadow-xs flex flex-col justify-between"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB]/10 text-[#2563EB] shrink-0">
-                      <Bell className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
-                        Section 01 · Reminders
-                      </p>
-                      <h2 className="font-display text-2xl font-bold text-[#18181B]">
-                        {siteContent.guideRemindersTitle}
-                      </h2>
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB]/10 text-[#2563EB] shrink-0">
+                        <Bell className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
+                          Section 01 · Reminders
+                        </p>
+                        <h2 className="font-display text-2xl font-bold text-[#18181B]">
+                          {siteContent.guideRemindersTitle}
+                        </h2>
+                      </div>
                     </div>
+                    <RichTextLinks
+                      text={siteContent.guideRemindersBody}
+                      className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
+                    />
                   </div>
-                  <RichTextLinks
-                    text={siteContent.guideRemindersBody}
-                    className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
-                  />
+
+                  {(() => {
+                    const remindersHref = normalizeExternalHref(siteContent.guideRemindersLinkUrl);
+                    if (!remindersHref) return null;
+                    const isFacebook = /facebook\.com|fb\.watch|fb\.com/i.test(remindersHref);
+                    const buttonLabel =
+                      siteContent.guideRemindersLinkLabel.trim() ||
+                      (isFacebook ? 'Open Facebook Post' : 'Open Reminders Link');
+                    return (
+                      <div className="mt-6 pt-5 border-t border-[#F0ECE4]">
+                        <a
+                          href={remindersHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition-colors"
+                        >
+                          <Bell className="h-3.5 w-3.5" />
+                          <span>{buttonLabel}</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    );
+                  })()}
                 </article>
 
                 {/* 2. RULES & REGULATIONS */}
                 <article
                   id="guide-rules"
-                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#E11D48] bg-white p-6 sm:p-8 shadow-xs"
+                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#E11D48] bg-white p-6 sm:p-8 shadow-xs flex flex-col justify-between"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E11D48]/10 text-[#BE123C] shrink-0">
-                      <ShieldCheck className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#BE123C]">
-                        Section 02 · Conduct &amp; Decorum
-                      </p>
-                      <h2 className="font-display text-2xl font-bold text-[#18181B]">
-                        {siteContent.guideRulesTitle}
-                      </h2>
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E11D48]/10 text-[#BE123C] shrink-0">
+                        <ShieldCheck className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#BE123C]">
+                          Section 02 · Conduct &amp; Decorum
+                        </p>
+                        <h2 className="font-display text-2xl font-bold text-[#18181B]">
+                          {siteContent.guideRulesTitle}
+                        </h2>
+                      </div>
                     </div>
+                    <RichTextLinks
+                      text={siteContent.guideRulesBody}
+                      className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
+                    />
                   </div>
-                  <RichTextLinks
-                    text={siteContent.guideRulesBody}
-                    className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
-                  />
+
+                  {(() => {
+                    const rulesHref = normalizeExternalHref(siteContent.guideRulesLinkUrl);
+                    if (!rulesHref) return null;
+                    const isFacebook = /facebook\.com|fb\.watch|fb\.com/i.test(rulesHref);
+                    const buttonLabel =
+                      siteContent.guideRulesLinkLabel.trim() ||
+                      (isFacebook ? 'Open Facebook Post' : 'Open Rules & Regulations');
+                    return (
+                      <div className="mt-6 pt-5 border-t border-[#F0ECE4]">
+                        <a
+                          href={rulesHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 rounded-lg bg-[#BE123C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#9F1239] transition-colors"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>{buttonLabel}</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    );
+                  })()}
                 </article>
 
                 {/* 3. MAPS */}
                 <article
                   id="guide-maps"
-                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#16A34A] bg-white p-6 sm:p-8 shadow-xs"
+                  className="scroll-mt-24 rounded-2xl border border-[#E4E0D8] border-t-[4px] border-t-[#16A34A] bg-white p-6 sm:p-8 shadow-xs flex flex-col justify-between"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16A34A]/10 text-[#15803D] shrink-0">
-                      <MapPin className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
-                        Section 03 · Navigation &amp; Venue
-                      </p>
-                      <h2 className="font-display text-2xl font-bold text-[#18181B]">
-                        {siteContent.guideMapsTitle}
-                      </h2>
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16A34A]/10 text-[#15803D] shrink-0">
+                        <MapPin className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+                          Section 03 · Navigation &amp; Venue
+                        </p>
+                        <h2 className="font-display text-2xl font-bold text-[#18181B]">
+                          {siteContent.guideMapsTitle}
+                        </h2>
+                      </div>
                     </div>
+
+                    <RichTextLinks
+                      text={siteContent.guideMapsBody}
+                      className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
+                    />
+
+                    {siteContent.guideMapsImageUrl.trim() && (
+                      <div className="mt-5 overflow-hidden rounded-xl border border-[#E4E0D8] bg-[#F9F8F5]">
+                        <img
+                          src={normalizeMediaUrl(siteContent.guideMapsImageUrl.trim())}
+                          alt={siteContent.guideMapsTitle}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-auto object-contain max-h-96"
+                        />
+                      </div>
+                    )}
                   </div>
-
-                  <RichTextLinks
-                    text={siteContent.guideMapsBody}
-                    className="mt-5 text-sm leading-relaxed text-[#44403C] whitespace-pre-line"
-                  />
-
-                  {siteContent.guideMapsImageUrl.trim() && (
-                    <div className="mt-5 overflow-hidden rounded-xl border border-[#E4E0D8] bg-[#F9F8F5]">
-                      <img
-                        src={normalizeMediaUrl(siteContent.guideMapsImageUrl.trim())}
-                        alt={siteContent.guideMapsTitle}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-auto object-contain max-h-96"
-                      />
-                    </div>
-                  )}
 
                   {(() => {
                     const mapsHref = normalizeExternalHref(siteContent.guideMapsLinkUrl);
@@ -1568,7 +1648,7 @@ export function PublicPortal({
                       siteContent.guideMapsLinkLabel.trim() ||
                       (isFacebook ? 'Open Facebook Post' : 'Open Venue Map');
                     return (
-                      <div className="mt-5">
+                      <div className="mt-6 pt-5 border-t border-[#F0ECE4]">
                         <a
                           href={mapsHref}
                           target="_blank"
@@ -1613,6 +1693,10 @@ export function PublicPortal({
                   {(() => {
                     const kitHref = normalizeExternalHref(siteContent.guideKitLinkUrl);
                     if (!kitHref) return null;
+                    const isFacebook = /facebook\.com|fb\.watch|fb\.com/i.test(kitHref);
+                    const buttonLabel =
+                      siteContent.guideKitLinkLabel.trim() ||
+                      (isFacebook ? 'Open Facebook Post' : 'Open Program Kit');
                     return (
                       <div className="mt-6 pt-5 border-t border-[#F0ECE4]">
                         <a
@@ -1622,9 +1706,7 @@ export function PublicPortal({
                           className="inline-flex items-center gap-2 rounded-lg bg-[#D97706] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B45309] transition-colors"
                         >
                           <BookOpen className="h-3.5 w-3.5" />
-                          <span>
-                            {siteContent.guideKitLinkLabel.trim() || 'Open Program Kit'}
-                          </span>
+                          <span>{buttonLabel}</span>
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       </div>
@@ -1758,6 +1840,15 @@ export function PublicPortal({
             </div>
           </section>
         )}
+        {/* ================================================================ */}
+        {/* PUBLIC PHOTO SUBMISSION PAGE                                     */}
+        {/* ================================================================ */}
+        {activePage === 'submit' && (
+          <PublicSubmitPhoto
+            categories={categories}
+            onBackHome={() => onNavigatePage('home')}
+          />
+        )}
       </main>
 
       {/* ================================================================== */}
@@ -1817,6 +1908,13 @@ export function PublicPortal({
                 className="hover:text-[#1D4ED8] transition-colors"
               >
                 Reminders &amp; Program Kit
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigatePage('submit')}
+                className="hover:text-[#1D4ED8] transition-colors"
+              >
+                Submit Photo
               </button>
               <button
                 type="button"

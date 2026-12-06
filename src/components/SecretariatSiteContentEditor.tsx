@@ -79,6 +79,16 @@ const SECTION_GROUPS: Array<{
         label: 'Reminders Content (links & [Label](https://...) become clickable)',
         multiline: true,
       },
+      {
+        key: 'guideRemindersLinkUrl',
+        label: 'Reminders Button Link / Facebook Post URL (Optional)',
+        placeholder: 'https://www.facebook.com/... or https://drive.google.com/...',
+      },
+      {
+        key: 'guideRemindersLinkLabel',
+        label: 'Reminders Button Label (Optional)',
+        placeholder: 'Open Reminders / Facebook Post',
+      },
       { key: 'guideMapsTitle', label: 'Maps Section Title' },
       {
         key: 'guideMapsBody',
@@ -87,12 +97,12 @@ const SECTION_GROUPS: Array<{
       },
       {
         key: 'guideMapsLinkUrl',
-        label: 'Map or Facebook Post Link (Optional)',
+        label: 'Maps Button Link / Facebook Post URL (Optional)',
         placeholder: 'https://www.facebook.com/... or https://maps.google.com/...',
       },
       {
         key: 'guideMapsLinkLabel',
-        label: 'Map / Post Button Label (Optional)',
+        label: 'Maps Button Label (Optional)',
         placeholder: 'Open Map / Facebook Post',
       },
       {
@@ -106,6 +116,16 @@ const SECTION_GROUPS: Array<{
         label: 'Rules & Regulations Content (links & [Label](https://...) become clickable)',
         multiline: true,
       },
+      {
+        key: 'guideRulesLinkUrl',
+        label: 'Rules Button Link / Facebook Post URL (Optional)',
+        placeholder: 'https://www.facebook.com/... or https://drive.google.com/...',
+      },
+      {
+        key: 'guideRulesLinkLabel',
+        label: 'Rules Button Label (Optional)',
+        placeholder: 'Open Rules / Facebook Post',
+      },
       { key: 'guideKitTitle', label: 'Program Kit Section Title' },
       {
         key: 'guideKitBody',
@@ -114,10 +134,14 @@ const SECTION_GROUPS: Array<{
       },
       {
         key: 'guideKitLinkUrl',
-        label: 'Program Kit Link / Google Drive URL (Optional)',
-        placeholder: 'https://drive.google.com/...',
+        label: 'Program Kit Button Link / Facebook or Drive URL (Optional)',
+        placeholder: 'https://drive.google.com/... or https://www.facebook.com/...',
       },
-      { key: 'guideKitLinkLabel', label: 'Program Kit Button Label' },
+      {
+        key: 'guideKitLinkLabel',
+        label: 'Program Kit Button Label (Optional)',
+        placeholder: 'Open Program Kit (Google Drive)',
+      },
     ],
   },
   {

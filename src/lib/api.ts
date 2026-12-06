@@ -1,6 +1,7 @@
 import type {
   AdminOverview,
   Category,
+  PendingSubmission,
   PublicStats,
   ResolutionItem,
   UploadItem,
@@ -88,6 +89,13 @@ function normalizeUploadItem(item: UploadItem): UploadItem {
   };
 }
 
+function normalizePendingSubmission(item: PendingSubmission): PendingSubmission {
+  return {
+    ...item,
+    mediaUrl: normalizeMediaUrl(item.mediaUrl, item.mediaKey),
+  };
+}
+
 export const publicApi = {
   async getCategories(): Promise<Category[]> {
     const res = await fetch('/api/categories');
@@ -157,6 +165,20 @@ export const publicApi = {
     const data = await parseJsonResponse<{ content: SiteContent }>(res);
     return data.content;
   },
+
+  async submitPhoto(
+    formData: FormData,
+    onProgress?: (percent: number) => void
+  ): Promise<PendingSubmission> {
+    const data = await uploadWithProgress<{ submission: PendingSubmission }>(
+      'POST',
+      '/api/submissions',
+      null,
+      formData,
+      onProgress
+    );
+    return normalizePendingSubmission(data.submission);
+  },
 };
 
 function authHeaders(token: string, extra?: Record<string, string>): HeadersInit {
@@ -169,14 +191,16 @@ function authHeaders(token: string, extra?: Record<string, string>): HeadersInit
 function uploadWithProgress<T>(
   method: 'POST' | 'PUT',
   url: string,
-  token: string,
+  token: string | null,
   formData: FormData,
   onProgress?: (percent: number) => void
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, url);
-    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {
@@ -244,6 +268,45 @@ export const adminApi = {
       headers: authHeaders(token),
     });
     return parseJsonResponse<AdminOverview>(res);
+  },
+
+  async getPendingSubmissions(token: string): Promise<PendingSubmission[]> {
+    const res = await fetch('/api/admin/submissions', {
+      headers: authHeaders(token),
+    });
+    const data = await parseJsonResponse<{ submissions: PendingSubmission[] }>(res);
+    return data.submissions.map(normalizePendingSubmission);
+  },
+
+  async approveSubmission(
+    token: string,
+    id: number,
+    payload: {
+      caption?: string;
+      description?: string;
+      publisherName?: string;
+      sdoRegion?: string;
+      uploadDate?: string;
+      categoryIds?: number[];
+      isTopUpload?: boolean;
+      homepageSlot?: 'hero' | 'about' | 'none' | null;
+    }
+  ): Promise<UploadItem> {
+    const res = await fetch(`/api/admin/submissions/${id}/approve`, {
+      method: 'POST',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    const data = await parseJsonResponse<{ upload: UploadItem }>(res);
+    return normalizeUploadItem(data.upload);
+  },
+
+  async rejectSubmission(token: string, id: number): Promise<void> {
+    const res = await fetch(`/api/admin/submissions/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    await parseJsonResponse<{ ok: boolean }>(res);
   },
 
   async getUploads(

@@ -30,6 +30,9 @@ function parseLocation(): { route: 'public' | 'secretariat'; page: PublicPage } 
   ) {
     return { route: 'public', page: 'program-kit' };
   }
+  if (path === '/submit' || path === '/submit-photo') {
+    return { route: 'public', page: 'submit' };
+  }
   if (path === '/about') {
     return { route: 'public', page: 'about' };
   }
@@ -50,6 +53,8 @@ function getPathForPublicPage(page: PublicPage): string {
       return '/deliberation-resolutions';
     case 'program-kit':
       return '/program-kit';
+    case 'submit':
+      return '/submit';
     case 'about':
       return '/about';
   }

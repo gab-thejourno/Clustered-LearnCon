@@ -6,6 +6,7 @@ import {
   FileClock,
   FolderKanban,
   HardDrive,
+  Inbox,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -20,15 +21,23 @@ import {
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminApi, publicApi } from '../lib/api.ts';
 import { DEFAULT_SITE_CONTENT, type SiteContent } from '../lib/siteContent.ts';
-import type { AdminOverview, Category, ResolutionItem, UploadItem } from '../types.ts';
+import type {
+  AdminOverview,
+  Category,
+  PendingSubmission,
+  ResolutionItem,
+  UploadItem,
+} from '../types.ts';
 import { SecretariatContentManager } from './SecretariatContentManager.tsx';
 import { SecretariatResolutionsManager } from './SecretariatResolutionsManager.tsx';
 import { SecretariatSiteContentEditor } from './SecretariatSiteContentEditor.tsx';
+import { SecretariatSubmissionsQueue } from './SecretariatSubmissionsQueue.tsx';
 import { SecretariatUploadForm } from './SecretariatUploadForm.tsx';
 import { ConvergenceLogo } from './ConvergenceLogo.tsx';
 
 type DashboardTab =
   | 'overview'
+  | 'submissions'
   | 'upload'
   | 'content'
   | 'adopted'
@@ -46,6 +55,7 @@ interface SecretariatDashboardProps {
 
 const TAB_LABELS: Record<DashboardTab, string> = {
   overview: 'Overview',
+  submissions: 'Pending Approval',
   upload: 'Upload Media',
   content: 'Content Management',
   adopted: 'Adopted Resolutions',
@@ -67,6 +77,7 @@ export function SecretariatDashboard({
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const [pendingSubmissions, setPendingSubmissions] = useState<PendingSubmission[]>([]);
   const [adoptedResolutions, setAdoptedResolutions] = useState<ResolutionItem[]>([]);
   const [deliberationResolutions, setDeliberationResolutions] = useState<ResolutionItem[]>([]);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
@@ -88,10 +99,11 @@ export function SecretariatDashboard({
 
   const refreshAll = useCallback(async () => {
     try {
-      const [ov, cats, ups, adopted, delib, pageText] = await Promise.all([
+      const [ov, cats, ups, subs, adopted, delib, pageText] = await Promise.all([
         adminApi.getOverview(token),
         publicApi.getCategories(),
         adminApi.getUploads(token),
+        adminApi.getPendingSubmissions(token),
         adminApi.getResolutions(token, 'adopted'),
         adminApi.getResolutions(token, 'deliberation'),
         publicApi.getSiteContent(),
@@ -99,6 +111,7 @@ export function SecretariatDashboard({
       setOverview(ov);
       setCategories(cats);
       setUploads(ups);
+      setPendingSubmissions(subs);
       setAdoptedResolutions(adopted);
       setDeliberationResolutions(delib);
       setSiteContent(pageText);
@@ -186,8 +199,19 @@ export function SecretariatDashboard({
     }
   };
 
-  const navItems: Array<{ id: DashboardTab; label: string; icon: typeof LayoutDashboard }> = [
+  const navItems: Array<{
+    id: DashboardTab;
+    label: string;
+    icon: typeof LayoutDashboard;
+    badge?: number;
+  }> = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    {
+      id: 'submissions',
+      label: 'Pending Approval',
+      icon: Inbox,
+      badge: pendingSubmissions.length,
+    },
     { id: 'upload', label: 'Upload Media', icon: UploadCloud },
     { id: 'content', label: 'Content Management', icon: FolderKanban },
     { id: 'adopted', label: 'Adopted Resolutions', icon: FileCheck2 },
@@ -234,14 +258,27 @@ export function SecretariatDashboard({
                   key={item.id}
                   type="button"
                   onClick={() => selectTab(item.id)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-[#1D4ED8] text-white'
                       : 'text-[#44403C] hover:bg-[#F3F0EA] hover:text-[#18181B]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-mono font-semibold ${
+                        active
+                          ? 'bg-white text-[#1D4ED8]'
+                          : 'bg-amber-100 text-amber-900'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -319,12 +356,23 @@ export function SecretariatDashboard({
                     key={item.id}
                     type="button"
                     onClick={() => selectTab(item.id)}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
+                    className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
                       active ? 'bg-[#1D4ED8] text-white' : 'bg-[#F9F7F3] text-[#44403C]'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono font-semibold ${
+                          active ? 'bg-white text-[#1D4ED8]' : 'bg-amber-200 text-amber-950'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -377,7 +425,32 @@ export function SecretariatDashboard({
                     </div>
                   )}
 
-                  {/* 6 Key Overview Metrics */}
+                  {overview.pendingSubmissions > 0 && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#2563EB]/30 bg-[#EFF6FF] p-4 text-sm text-[#1E3A8A]">
+                      <div className="flex items-start gap-3">
+                        <Inbox className="h-5 w-5 text-[#2563EB] shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-semibold">
+                            {overview.pendingSubmissions} Public Photo Submission
+                            {overview.pendingSubmissions === 1 ? '' : 's'} Awaiting Review
+                          </p>
+                          <p className="text-xs text-[#1E40AF] mt-0.5">
+                            Approve entries to publish (and optionally feature in Highlights Today),
+                            or reject to remove unapproved files from storage.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => selectTab('submissions')}
+                        className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8] whitespace-nowrap shrink-0"
+                      >
+                        Review Queue ({overview.pendingSubmissions})
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Key Overview Metrics */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div className="rounded-xl border border-[#E2DDD5] border-t-2 border-t-[#2563EB] bg-white p-5">
                       <p className="text-xs font-medium text-[#2563EB]">Total Uploads</p>
@@ -386,7 +459,9 @@ export function SecretariatDashboard({
                       </p>
                       <p className="mt-1 text-xs text-[#57534E]">
                         <span className="font-mono tabular-nums">{overview.draftUploads}</span>{' '}
-                        drafts pending review
+                        drafts ·{' '}
+                        <span className="font-mono tabular-nums">{overview.pendingSubmissions}</span>{' '}
+                        pending approval
                       </p>
                     </div>
 
@@ -471,6 +546,15 @@ export function SecretariatDashboard({
                     </div>
                   </div>
                 </div>
+              )}
+
+              {activeTab === 'submissions' && (
+                <SecretariatSubmissionsQueue
+                  token={token}
+                  submissions={pendingSubmissions}
+                  categories={categories}
+                  onRefresh={refreshAll}
+                />
               )}
 
               {activeTab === 'upload' && (

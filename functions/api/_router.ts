@@ -12,6 +12,7 @@ import {
 import type {
   AdminOverview,
   Category,
+  PendingSubmission,
   PublicStats,
   ResolutionItem,
   UploadItem,
@@ -39,6 +40,7 @@ import type {
   LocalObjectStore,
   PagesEnv,
   RawCategoryRow,
+  RawPendingSubmissionRow,
   RawResolutionRow,
   RawUploadRow,
 } from './_types.ts';
@@ -273,6 +275,87 @@ async function assignHomepageSlot(
       .bind(slot, uploadId)
       .run();
   }
+}
+
+let publicSubmissionsEnsured = false;
+
+async function ensurePublicSubmissionsTable(db: D1Database): Promise<void> {
+  if (publicSubmissionsEnsured) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS public_submissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        caption TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        publisher_name TEXT NOT NULL,
+        sdo_region TEXT NOT NULL,
+        media_key TEXT NOT NULL,
+        media_mime TEXT NOT NULL,
+        media_size INTEGER NOT NULL DEFAULT 0,
+        original_filename TEXT NOT NULL,
+        category_ids TEXT NOT NULL DEFAULT '[]',
+        upload_date TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`
+    )
+    .run();
+  publicSubmissionsEnsured = true;
+}
+
+const publicSubmitAttempts = new Map<string, number[]>();
+const PUBLIC_SUBMIT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_PUBLIC_SUBMITS = 15;
+
+function checkPublicSubmissionRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const recent = (publicSubmitAttempts.get(ip) || []).filter(
+    (ts) => now - ts < PUBLIC_SUBMIT_WINDOW_MS
+  );
+  if (recent.length >= MAX_PUBLIC_SUBMITS) {
+    publicSubmitAttempts.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  publicSubmitAttempts.set(ip, recent);
+  return true;
+}
+
+async function mapPendingSubmissions(
+  env: PagesEnv,
+  rows: RawPendingSubmissionRow[]
+): Promise<PendingSubmission[]> {
+  if (rows.length === 0) return [];
+  const allCatsRes = await env.DB.prepare(
+    'SELECT * FROM categories ORDER BY sort_order ASC, name ASC'
+  ).all<RawCategoryRow>();
+  const catById = new Map<number, Category>();
+  for (const row of allCatsRes.results) {
+    const mapped = mapCategory(row);
+    catById.set(mapped.id, mapped);
+  }
+
+  return rows.map((row) => {
+    const parsedIds = parseCategoryIds(row.category_ids);
+    const categories = parsedIds
+      .map((cid) => catById.get(cid))
+      .filter((c): c is Category => Boolean(c));
+    return {
+      id: Number(row.id),
+      caption: row.caption,
+      description: row.description,
+      publisherName: row.publisher_name,
+      sdoRegion: row.sdo_region,
+      mediaKey: row.media_key,
+      mediaUrl: buildMediaAccessUrl(env, row.media_key),
+      mediaMime: row.media_mime,
+      mediaSize: Number(row.media_size),
+      originalFilename: row.original_filename,
+      categoryIds: parsedIds,
+      categories,
+      uploadDate: row.upload_date,
+      createdAt: row.created_at,
+    };
+  });
 }
 
 async function mapUploads(env: PagesEnv, rows: RawUploadRow[]): Promise<UploadItem[]> {
@@ -642,6 +725,183 @@ export async function handleApiRequest(
     }
 
     // =========================================================================
+    // PUBLIC CONTRIBUTOR PHOTO SUBMISSION (MODERATION QUEUE)
+    // =========================================================================
+    if (method === 'POST' && path === '/api/submissions') {
+      const clientIp =
+        request.headers.get('cf-connecting-ip') ||
+        request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        'unknown';
+
+      if (!checkPublicSubmissionRateLimit(clientIp)) {
+        return json(
+          { error: 'Too many submissions from your network. Please wait a few minutes and try again.' },
+          429,
+          true
+        );
+      }
+
+      let formData: FormData;
+      try {
+        formData = await request.formData();
+      } catch {
+        return json({ error: 'Invalid form submission.' }, 400, true);
+      }
+
+      const mediaEntry = formData.get('media');
+      const mediaFile = isUploadedFile(mediaEntry) && mediaEntry.size > 0 ? mediaEntry : null;
+      const imageUrlEntry = formData.get('imageUrl') ?? formData.get('embedImageUrl');
+      const imageUrlRaw = typeof imageUrlEntry === 'string' ? imageUrlEntry.trim() : '';
+
+      if (!mediaFile && !imageUrlRaw) {
+        return json(
+          { error: 'Please upload a photograph or paste an image link.' },
+          400,
+          true
+        );
+      }
+
+      if (mediaFile && imageUrlRaw) {
+        return json(
+          { error: 'Please submit either a photograph file or an image URL, not both.' },
+          400,
+          true
+        );
+      }
+
+      let parsedImageUrl: string | null = null;
+      if (imageUrlRaw) {
+        parsedImageUrl = parseExternalImageUrl(imageUrlRaw);
+        if (!parsedImageUrl) {
+          return json(
+            { error: 'Invalid image URL. Please enter a valid https:// or http:// image link.' },
+            400,
+            true
+          );
+        }
+      } else if (mediaFile) {
+        if (mediaFile.size > MAX_PHOTO_BYTES) {
+          return json({ error: 'Uploaded photograph exceeds the 25MB size limit.' }, 413, true);
+        }
+        if (!isValidPhoto(mediaFile)) {
+          return json(
+            { error: 'Only photograph files (JPG, PNG, WebP, GIF) are accepted.' },
+            400,
+            true
+          );
+        }
+      }
+
+      const caption = String(formData.get('caption') ?? '').trim().slice(0, 240);
+      const description = String(formData.get('description') ?? '').trim().slice(0, 2000);
+      const publisherName = String(
+        formData.get('publisherName') ?? formData.get('contributorName') ?? ''
+      )
+        .trim()
+        .slice(0, 120);
+      const sdoRegion = String(
+        formData.get('sdoRegion') ?? formData.get('affiliation') ?? ''
+      )
+        .trim()
+        .slice(0, 160);
+      const requestedCategoryIds = parseCategoryIds(formData.get('categoryIds'));
+      const uploadDate = getSafeDateString(formData.get('uploadDate'));
+
+      if (!caption || !publisherName || !sdoRegion) {
+        return json(
+          { error: 'Caption, Name of Publisher, and SDO / Region are required.' },
+          400,
+          true
+        );
+      }
+
+      if (requestedCategoryIds.length === 0) {
+        return json({ error: 'Please select at least one category.' }, 400, true);
+      }
+
+      await ensurePublicSubmissionsTable(db);
+
+      const catRows = await db.prepare('SELECT id FROM categories').all<{ id: number }>();
+      const validCatIdSet = new Set(catRows.results.map((r) => Number(r.id)));
+      const categoryIds = requestedCategoryIds.filter((cid) => validCatIdSet.has(cid));
+      if (categoryIds.length === 0) {
+        return json({ error: 'Please select a valid category.' }, 400, true);
+      }
+
+      let mediaStoredKey = '';
+      let mediaMime = '';
+      let mediaSize = 0;
+      let originalFilename = '';
+
+      try {
+        if (parsedImageUrl) {
+          mediaStoredKey = `embed:${parsedImageUrl}`;
+          mediaMime = 'image/url';
+          mediaSize = 0;
+          originalFilename = parsedImageUrl;
+        } else if (mediaFile) {
+          const buffer = await mediaFile.arrayBuffer();
+          const storedMedia = await uploadPhotoObject(env, localStore, {
+            buffer,
+            originalFilename: mediaFile.name,
+            mimeType: mediaFile.type,
+          });
+          mediaStoredKey = storedMedia.key;
+          mediaMime = mediaFile.type;
+          mediaSize = mediaFile.size;
+          originalFilename = mediaFile.name;
+        }
+
+        const insertRes = await db
+          .prepare(
+            `INSERT INTO public_submissions (
+              caption, description, publisher_name, sdo_region,
+              media_key, media_mime, media_size, original_filename,
+              category_ids, upload_date, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+          )
+          .bind(
+            caption,
+            description,
+            publisherName,
+            sdoRegion,
+            mediaStoredKey,
+            mediaMime,
+            mediaSize,
+            originalFilename,
+            JSON.stringify(categoryIds),
+            uploadDate
+          )
+          .run();
+
+        const insertedId = Number(insertRes.meta?.last_row_id || 0);
+        const created = await db
+          .prepare('SELECT * FROM public_submissions WHERE id = ?')
+          .bind(insertedId)
+          .first<RawPendingSubmissionRow>();
+        if (!created) {
+          throw new Error('Failed to save submission record.');
+        }
+
+        const mapped = await mapPendingSubmissions(env, [created]);
+        return json({ submission: mapped[0] }, 201, true);
+      } catch (err) {
+        if (
+          mediaStoredKey &&
+          !mediaStoredKey.startsWith('embed:') &&
+          !mediaStoredKey.startsWith('youtube:')
+        ) {
+          await deletePhotoObject(env, localStore, mediaStoredKey);
+        }
+        return json(
+          { error: err instanceof Error ? err.message : 'Failed to submit photograph.' },
+          500,
+          true
+        );
+      }
+    }
+
+    // =========================================================================
     // AUTHENTICATION ROUTES
     // =========================================================================
     if (method === 'POST' && path === '/api/auth/login') {
@@ -768,10 +1028,12 @@ export async function handleApiRequest(
     // PROTECTED SECRETARIAT ADMIN ROUTES
     // =========================================================================
     if (method === 'GET' && path === '/api/admin/overview') {
+      await ensurePublicSubmissionsTable(db);
       const [
         totalRow,
         pubRow,
         draftRow,
+        pendingRow,
         topRow,
         catRow,
         adoptedRow,
@@ -785,6 +1047,7 @@ export async function handleApiRequest(
         db
           .prepare("SELECT COUNT(*) AS cnt FROM uploads WHERE status = 'draft'")
           .first<{ cnt: number }>(),
+        db.prepare('SELECT COUNT(*) AS cnt FROM public_submissions').first<{ cnt: number }>(),
         db
           .prepare('SELECT COUNT(*) AS cnt FROM uploads WHERE is_top_upload = 1')
           .first<{ cnt: number }>(),
@@ -805,6 +1068,7 @@ export async function handleApiRequest(
         totalUploads: Number(totalRow?.cnt ?? 0),
         publishedUploads: Number(pubRow?.cnt ?? 0),
         draftUploads: Number(draftRow?.cnt ?? 0),
+        pendingSubmissions: Number(pendingRow?.cnt ?? 0),
         topUploads: Number(topRow?.cnt ?? 0),
         categories: Number(catRow?.cnt ?? 0),
         adoptedResolutions: Number(adoptedRow?.cnt ?? 0),
@@ -814,6 +1078,156 @@ export async function handleApiRequest(
         isInitialPassword: !envOverride && Number(auth.is_initial_password) === 1,
       };
       return json(overview, 200, true);
+    }
+
+    // =========================================================================
+    // PROTECTED PUBLIC SUBMISSION MODERATION QUEUE
+    // =========================================================================
+    if (method === 'GET' && path === '/api/admin/submissions') {
+      await ensurePublicSubmissionsTable(db);
+      const rows = await db
+        .prepare('SELECT * FROM public_submissions ORDER BY created_at DESC, id DESC')
+        .all<RawPendingSubmissionRow>();
+      return json({ submissions: await mapPendingSubmissions(env, rows.results) }, 200, true);
+    }
+
+    const approveSubmissionMatch = /^\/api\/admin\/submissions\/(\d+)\/approve$/.exec(path);
+    if (method === 'POST' && approveSubmissionMatch) {
+      const id = Number(approveSubmissionMatch[1]);
+      if (!Number.isInteger(id) || id <= 0) {
+        return json({ error: 'Invalid submission ID.' }, 400, true);
+      }
+
+      await ensurePublicSubmissionsTable(db);
+      const pending = await db
+        .prepare('SELECT * FROM public_submissions WHERE id = ?')
+        .bind(id)
+        .first<RawPendingSubmissionRow>();
+      if (!pending) {
+        return json({ error: 'Pending submission not found.' }, 404, true);
+      }
+
+      const body = await readJsonBody(request);
+      const caption =
+        typeof body.caption === 'string' && body.caption.trim()
+          ? body.caption.trim().slice(0, 240)
+          : pending.caption;
+      const description =
+        typeof body.description === 'string'
+          ? body.description.trim().slice(0, 2000)
+          : pending.description;
+      const publisherName =
+        typeof body.publisherName === 'string' && body.publisherName.trim()
+          ? body.publisherName.trim().slice(0, 120)
+          : pending.publisher_name;
+      const sdoRegion =
+        typeof body.sdoRegion === 'string' && body.sdoRegion.trim()
+          ? body.sdoRegion.trim().slice(0, 160)
+          : pending.sdo_region;
+      const uploadDate =
+        body.uploadDate !== undefined ? getSafeDateString(body.uploadDate) : pending.upload_date;
+      const isTopUpload = body.isTopUpload !== undefined ? (parseBool(body.isTopUpload) ? 1 : 0) : 0;
+      const homepageSlot =
+        body.homepageSlot === 'hero' || body.homepageSlot === 'about' ? body.homepageSlot : null;
+
+      const requestedCategoryIds =
+        body.categoryIds !== undefined
+          ? parseCategoryIds(body.categoryIds)
+          : parseCategoryIds(pending.category_ids);
+
+      const catRows = await db.prepare('SELECT id FROM categories').all<{ id: number }>();
+      const validCatIdSet = new Set(catRows.results.map((r) => Number(r.id)));
+      const categoryIds = requestedCategoryIds.filter((cid) => validCatIdSet.has(cid));
+
+      if (!caption || !publisherName || !sdoRegion) {
+        return json(
+          { error: 'Caption, Name of Publisher, and SDO / Region are required.' },
+          400,
+          true
+        );
+      }
+      if (categoryIds.length === 0) {
+        return json({ error: 'Please select at least one valid category before approving.' }, 400, true);
+      }
+
+      const insertRes = await db
+        .prepare(
+          `INSERT INTO uploads (
+            caption, description, contributor_name, affiliation,
+            media_type, media_key, media_mime, media_size, original_filename,
+            supporting_doc_key, supporting_doc_name, supporting_doc_mime,
+            is_top_upload, status, upload_date, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, 'photo', ?, ?, ?, ?, '', '', '', ?, 'published', ?, datetime('now'), datetime('now'))`
+        )
+        .bind(
+          caption,
+          description,
+          publisherName,
+          sdoRegion,
+          pending.media_key,
+          pending.media_mime,
+          Number(pending.media_size),
+          pending.original_filename,
+          isTopUpload,
+          uploadDate
+        )
+        .run();
+
+      const insertedId = Number(insertRes.meta?.last_row_id || 0);
+      if (insertedId <= 0) {
+        throw new Error('Failed to create published upload from submission.');
+      }
+
+      const stmts = [
+        ...categoryIds.map((catId) =>
+          db
+            .prepare('INSERT OR IGNORE INTO upload_categories (upload_id, category_id) VALUES (?, ?)')
+            .bind(insertedId, catId)
+        ),
+        db.prepare('DELETE FROM public_submissions WHERE id = ?').bind(id),
+      ];
+      await db.batch(stmts);
+
+      if (homepageSlot) {
+        await assignHomepageSlot(db, insertedId, homepageSlot);
+      }
+
+      const created = await db
+        .prepare('SELECT * FROM uploads WHERE id = ?')
+        .bind(insertedId)
+        .first<RawUploadRow>();
+      if (!created) {
+        throw new Error('Failed to load approved upload.');
+      }
+
+      const mapped = await mapUploads(env, [created]);
+      return json({ upload: mapped[0] }, 200, true);
+    }
+
+    const rejectSubmissionMatch =
+      /^\/api\/admin\/submissions\/(\d+)(?:\/reject)?$/.exec(path);
+    if (
+      rejectSubmissionMatch &&
+      (method === 'DELETE' ||
+        (method === 'POST' && path.endsWith('/reject')))
+    ) {
+      const id = Number(rejectSubmissionMatch[1]);
+      if (!Number.isInteger(id) || id <= 0) {
+        return json({ error: 'Invalid submission ID.' }, 400, true);
+      }
+
+      await ensurePublicSubmissionsTable(db);
+      const pending = await db
+        .prepare('SELECT * FROM public_submissions WHERE id = ?')
+        .bind(id)
+        .first<RawPendingSubmissionRow>();
+      if (!pending) {
+        return json({ error: 'Pending submission not found.' }, 404, true);
+      }
+
+      await db.prepare('DELETE FROM public_submissions WHERE id = ?').bind(id).run();
+      await deletePhotoObject(env, localStore, pending.media_key);
+      return json({ ok: true }, 200, true);
     }
 
     if (method === 'GET' && path === '/api/admin/uploads') {

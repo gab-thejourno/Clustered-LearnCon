@@ -5,6 +5,7 @@ export type PublicPage =
   | 'adopted-resolutions'
   | 'deliberation-resolutions'
   | 'program-kit'
+  | 'submit'
   | 'about';
 
 export interface Category {
@@ -45,6 +46,23 @@ export interface UploadItem {
   updatedAt: string;
 }
 
+export interface PendingSubmission {
+  id: number;
+  caption: string;
+  description: string;
+  publisherName: string;
+  sdoRegion: string;
+  mediaKey: string;
+  mediaUrl: string;
+  mediaMime: string;
+  mediaSize: number;
+  originalFilename: string;
+  categoryIds: number[];
+  categories: Category[];
+  uploadDate: string;
+  createdAt: string;
+}
+
 export interface ResolutionItem {
   id: number;
   type: 'adopted' | 'deliberation';
@@ -74,6 +92,7 @@ export interface AdminOverview {
   totalUploads: number;
   publishedUploads: number;
   draftUploads: number;
+  pendingSubmissions: number;
   topUploads: number;
   categories: number;
   adoptedResolutions: number;
